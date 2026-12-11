@@ -1,0 +1,59 @@
+"""비밀번호 해시와 JWT 토큰."""
+
+import hashlib
+import secrets
+from datetime import datetime, timedelta, timezone
+
+import bcrypt
+import jwt
+
+from app.core.config import get_settings
+from app.core.exceptions import AppError
+
+settings = get_settings()
+
+
+def hash_password(raw: str) -> str:
+    """raw는 스키마에서 8~64자로 제한한다(bcrypt 72바이트 한도)."""
+    return bcrypt.hashpw(raw.encode(), bcrypt.gensalt()).decode()
+
+
+def verify_password(raw: str, hashed: str | None) -> bool:
+    # 소셜 가입자는 비밀번호 해시가 없다.
+    if hashed is None:
+        return False
+    return bcrypt.checkpw(raw.encode(), hashed.encode())
+
+
+def create_access_token(user_id: int, role: str) -> str:
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": str(user_id),
+        "role": role,
+        "type": "access",
+        "iat": now,
+        "exp": now + timedelta(minutes=settings.ACCESS_TOKEN_MINUTES),
+    }
+    return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
+
+
+def decode_token(token: str, expected_type: str = "access") -> dict:
+    """서명, 만료, 토큰 종류가 맞지 않으면 401 INVALID_TOKEN."""
+    try:
+        payload = jwt.decode(token, settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM])
+    except jwt.PyJWTError:
+        raise AppError(401, "INVALID_TOKEN", "유효하지 않은 토큰입니다.")
+
+    # 재설정 토큰을 로그인에 쓰는 것을 막는다.
+    if payload.get("type") != expected_type:
+        raise AppError(401, "INVALID_TOKEN", "유효하지 않은 토큰입니다.")
+    return payload
+
+
+def new_refresh_token() -> str:
+    return secrets.token_urlsafe(48)
+
+
+def hash_token(token: str) -> str:
+    """DB에는 해시만 저장하고 원문은 쿠키로만 보낸다."""
+    return hashlib.sha256(token.encode()).hexdigest()
