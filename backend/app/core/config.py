@@ -1,0 +1,47 @@
+"""앱 설정. 환경 변수와 .env 파일에서 값을 읽는다."""
+
+from functools import lru_cache
+from typing import Annotated
+
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    # 필수값: 없으면 앱 시작 시 ValidationError로 멈춘다.
+    DATABASE_URL: str
+    JWT_SECRET: str
+
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_MINUTES: int = 30
+    REFRESH_TOKEN_DAYS: int = 14
+    RESET_TOKEN_MINUTES: int = 15
+
+    # .env에서는 "http://a,http://b" 같은 쉼표 구분 문자열도 허용한다.
+    CORS_ORIGINS: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
+
+    # LLM (모델·실행 도구 미정, OpenAI 호환 API 기준. 비어 있으면 챗봇은 대체 응답)
+    LLM_BASE_URL: str = ""
+    LLM_MODEL: str = ""
+    LLM_TIMEOUT: int = 60  # 초
+    LLM_FIRST_TOKEN_TIMEOUT: int = 10  # 초, 첫 토큰이 이 안에 없으면 대체 응답
+
+    UPLOAD_DIR: str = "uploads"
+    MAX_UPLOAD_MB: int = 5
+
+    COOKIE_SECURE: bool = False
+
+    @field_validator("CORS_ORIGINS", mode="before")
+    @classmethod
+    def split_origins(cls, value):
+        if isinstance(value, str):
+            return [origin.strip() for origin in value.split(",") if origin.strip()]
+        return value
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """설정 객체를 한 번만 만든다. 테스트에서는 get_settings.cache_clear()를 부른다."""
+    return Settings()

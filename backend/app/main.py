@@ -1,0 +1,52 @@
+"""FastAPI 실행 진입점.
+
+실행: uvicorn app.main:app --reload  (backend 폴더에서)
+운영: uvicorn app.main:app --proxy-headers --forwarded-allow-ips="*"
+"""
+
+from fastapi import Depends, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.core.database import get_db
+from app.core.exceptions import register_exception_handlers
+from app.domains.chat.router import router as chat_router
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+
+    # 문서 주소도 /api 아래에 두어 Nginx 설정을 단순하게 한다.
+    app = FastAPI(title="CoDI API", docs_url="/api/docs", openapi_url="/api/openapi.json")
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.CORS_ORIGINS,
+        allow_credentials=True,  # 리프레시 쿠키
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    register_exception_handlers(app)
+
+    # 도메인 라우터 등록 자리. 각 router가 자기 prefix(/api/...)를 가진다.
+    # 순서: auth, users, products, outfits, shared, closet, cart, orders, wishlist,
+    #       notifications, reviews, faqs, chat, recommendations, 그다음 admin 라우터들.
+    app.include_router(chat_router)
+
+    @app.get("/api/health", tags=["health"])
+    def health(db: Session = Depends(get_db)) -> dict:
+        """하나가 down이어도 200으로 상태만 보여준다(배포 직후 확인용)."""
+        try:
+            db.execute(text("SELECT 1"))
+            db_status = "ok"
+        except Exception:
+            db_status = "down"
+        return {"db": db_status}
+
+    return app
+
+
+app = create_app()
