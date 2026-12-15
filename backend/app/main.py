@@ -13,6 +13,8 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.exceptions import register_exception_handlers
 from app.domains.chat.router import router as chat_router
+from app.domains.auth.router import router as auth_router
+from app.domains.user.router import router as user_router
 
 
 def create_app() -> FastAPI:
@@ -34,6 +36,8 @@ def create_app() -> FastAPI:
     # 도메인 라우터 등록 자리. 각 router가 자기 prefix(/api/...)를 가진다.
     # 순서: auth, users, products, outfits, shared, closet, cart, orders, wishlist,
     #       notifications, reviews, faqs, chat, recommendations, 그다음 admin 라우터들.
+    app.include_router(auth_router)
+    app.include_router(user_router)
     app.include_router(chat_router)
 
     @app.get("/api/health", tags=["health"])
