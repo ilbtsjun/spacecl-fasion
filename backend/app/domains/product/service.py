@@ -1,0 +1,114 @@
+from sqlalchemy.orm import Session
+
+from app.core.exceptions import not_found
+from app.core.pagination import Page, PageParams
+from app.domains.product import repository as repo
+from app.domains.product.models import Product
+from app.domains.product.schemas import (
+    CategoryBrief,
+    CategoryOut,
+    MeasurementOut,
+    OptionOut,
+    ProductDetail,
+    ProductImageOut,
+    ProductListItem,
+    ProductSearchParams,
+    StyleTagOut,
+)
+from app.domains.user.models import User
+
+
+SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL"]
+
+
+def final_price(product: Product) -> int:
+    return product.sale_price if product.sale_price is not None else product.price
+
+
+def size_key(size: str) -> tuple:
+    if size.isdigit():
+        return (1, int(size))
+
+    if size in SIZE_ORDER:
+        return (0, SIZE_ORDER.index(size))
+
+    return (2, size)
+
+
+def to_list_item(
+    product: Product, wished_ids: frozenset[int] = frozenset()
+) -> ProductListItem:
+    # TODO(찜): 찜 목록 조회 후 wished_ids 전달
+    return ProductListItem(
+        id=product.id,
+        name=product.name,
+        brand=product.brand,
+        price=product.price,
+        sale_price=product.sale_price,
+        final_price=final_price(product),
+        thumbnail_url=product.thumbnail_url,
+        status=product.status,
+        is_wished=product.id in wished_ids,
+    )
+
+
+def list_products(
+    db: Session, user: User | None, params: ProductSearchParams, page: PageParams
+) -> Page[ProductListItem]:
+    items, total = repo.search_products(db, params, page)
+
+    return Page(
+        items=[to_list_item(p) for p in items],
+        total=total,
+        page=page.page,
+        page_size=page.page_size,
+    )
+
+
+def get_detail(db: Session, user: User | None, product_id: int) -> ProductDetail:
+    product = repo.get_product(db, product_id)
+    if product is None:
+        raise not_found("상품")
+
+    options = sorted(product.options, key=lambda o: (o.color, size_key(o.size)))
+    measurements = sorted(product.measurements, key=lambda m: size_key(m.size))
+    option_items = [
+        OptionOut(
+            id=o.id,
+            color=o.color,
+            size=o.size,
+            stock=o.stock,
+            extra_price=o.extra_price,
+            sold_out=o.stock == 0,
+        )
+        for o in options
+    ]
+
+    return ProductDetail(
+        **to_list_item(product).model_dump(),
+        description=product.description,
+        category=CategoryBrief.model_validate(product.category),
+        images=[ProductImageOut.model_validate(i) for i in product.images],
+        options=option_items,
+        measurements=[MeasurementOut.model_validate(m) for m in measurements],
+        style_tags=[StyleTagOut.model_validate(t) for t in product.style_tags],
+    )
+
+
+def popular(db: Session, user: User | None, limit: int) -> list[ProductListItem]:
+    items = repo.popular_products(db, limit)
+    return [to_list_item(p) for p in items]
+
+
+def category_tree(db: Session) -> list[CategoryOut]:
+    rows = repo.list_categories(db)
+    nodes: dict[int, CategoryOut] = {}
+    roots: list[CategoryOut] = []
+    for row in rows:
+        node = CategoryOut(id=row.id, name=row.name, slot=row.slot)
+        nodes[row.id] = node
+        if row.parent_id is None:
+            roots.append(node)
+        else:
+            nodes[row.parent_id].children.append(node)
+    return roots
