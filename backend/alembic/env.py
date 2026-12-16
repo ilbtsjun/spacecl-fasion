@@ -5,6 +5,7 @@ from sqlalchemy import create_engine
 from app.core.config import get_settings
 from app.core.database import Base
 import app.domains.user.models  # noqa: F401
+import app.domains.product.models  # noqa: F401
 
 from alembic import context
 
