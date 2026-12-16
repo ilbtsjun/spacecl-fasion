@@ -9,6 +9,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 logger = logging.getLogger(__name__)
 
+_LOC_SKIP = {"body", "query", "path", "header", "cookie"}
+
 HTTP_STATUS_CODES = {
     400: "BAD_REQUEST",
     401: "INVALID_TOKEN",
@@ -47,8 +49,16 @@ def register_exception_handlers(app: FastAPI) -> None:
         errors = exc.errors()
         if errors:
             first = errors[0]
-            field = ".".join(str(p) for p in first.get("loc", []) if p != "body")
-            message = f"{field}: {first.get('msg', '')}" if field else first.get("msg", "")
+            if first.get("type") == "value_error":
+                message = str(first.get("ctx", {}).get("error", first.get("msg", "")))
+            else:
+                field = ".".join(
+                    str(p)
+                    for p in first.get("loc", [])
+                    if p not in _LOC_SKIP and not isinstance(p, int)
+                )
+                msg = first.get("msg", "")
+                message = f"{field}: {msg}" if field else msg
         else:
             message = "요청 값이 올바르지 않습니다."
         return _error(422, "VALIDATION_ERROR", message)
