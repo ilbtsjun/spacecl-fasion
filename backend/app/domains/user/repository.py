@@ -1,13 +1,22 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import select, update
-from sqlalchemy.orm import Session
+from sqlalchemy import delete, func, select, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session, selectinload
 
-from app.domains.user.models import RefreshToken, User
+from app.domains.product.models import StyleTag
+from app.domains.user.models import (
+    RefreshToken,
+    User,
+    UserProfile,
+    UserStyleTag,
+)
+
 
 def get_by_email(db: Session, email: str) -> User | None:
     stmt = select(User).where(User.email == email, User.deleted_at.is_(None))
     return db.scalar(stmt)
+
 
 def get_by_id(db: Session, user_id: int, include_deleted: bool = False) -> User | None:
     user = db.get(User, user_id)
@@ -15,13 +24,48 @@ def get_by_id(db: Session, user_id: int, include_deleted: bool = False) -> User 
         return None
     return user
 
+
 def get_refresh_token(db: Session, token_hash: str) -> RefreshToken | None:
-    stmt = select(RefreshToken).where(RefreshToken.token_hash == token_hash).with_for_update()
+    stmt = (
+        select(RefreshToken)
+        .where(RefreshToken.token_hash == token_hash)
+        .with_for_update()
+    )
     return db.scalar(stmt)
 
+
 def revoke_all_refresh(db: Session, user_id: int) -> None:
-    stmt = (update(RefreshToken)
-            .where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
-            .values(revoked_at=datetime.now(timezone.utc))
+    stmt = (
+        update(RefreshToken)
+        .where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=datetime.now(timezone.utc))
     )
     db.execute(stmt)
+
+
+def get_profile(db: Session, user_id: int) -> UserProfile | None:
+    # 세션이 expire_on_commit=False라 이미 읽은 태그 목록을 DB 값으로 덮어쓰게 한다.
+    stmt = (
+        select(UserProfile)
+        .where(UserProfile.user_id == user_id)
+        .options(selectinload(UserProfile.style_tags))
+        .execution_options(populate_existing=True)
+    )
+    return db.scalar(stmt)
+
+
+def replace_style_tags(db: Session, user_id: int, tag_ids: list[int]) -> None:
+    db.execute(delete(UserStyleTag).where(UserStyleTag.user_id == user_id))
+    db.add_all([UserStyleTag(user_id=user_id, style_tag_id=t) for t in tag_ids])
+
+
+def count_style_tags(db: Session, tag_ids: list[int]) -> int:
+    stmt = select(func.count()).select_from(StyleTag).where(StyleTag.id.in_(tag_ids))
+    return db.scalar(stmt)
+
+
+def ensure_profile(db: Session, user_id: int) -> UserProfile:
+    # 첫 저장이 동시에 와도 행은 하나만 생긴다. 뒤 요청은 앞 요청의 커밋을 기다린다.
+    stmt = insert(UserProfile).values(user_id=user_id).on_conflict_do_nothing()
+    db.execute(stmt)
+    return get_profile(db, user_id)
