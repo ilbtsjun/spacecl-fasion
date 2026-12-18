@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     LLM_TIMEOUT: int = 60  # 초
     LLM_FIRST_TOKEN_TIMEOUT: int = 10  # 초, 첫 토큰이 이 안에 없으면 대체 응답
 
+    # SEED 데이터 설정 값
+    SEED_PASSWORD: str | None = None
+
     UPLOAD_DIR: str = "uploads"
     MAX_UPLOAD_MB: int = 5
 
