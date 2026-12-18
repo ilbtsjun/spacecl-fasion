@@ -108,3 +108,9 @@ class ProductDetail(ProductListItem):
     measurements: list[MeasurementOut]
     style_tags: list[StyleTagOut]
     review_summary: ReviewSummary = ReviewSummary()
+
+
+class FitCompareResult(CamelModel):
+    slot: str
+    best_size: str | None
+    message: str
