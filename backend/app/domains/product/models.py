@@ -40,6 +40,7 @@ class Product(Base, TimestampMixin):
     category_id: Mapped[int] = mapped_column(ForeignKey("categories.id"))
     name: Mapped[str] = mapped_column(String(100))
     brand: Mapped[str] = mapped_column(String(50))
+    gender: Mapped[str] = mapped_column(String(1), server_default="U")
     description: Mapped[str] = mapped_column(Text, server_default="")
     price: Mapped[int] = mapped_column()
     sale_price: Mapped[int | None] = mapped_column()
