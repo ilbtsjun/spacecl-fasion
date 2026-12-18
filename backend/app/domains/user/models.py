@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Numeric, String, UniqueConstraint, func
+from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -53,14 +53,21 @@ class UserProfile(Base, TimestampMixin):
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
     gender: Mapped[str | None] = mapped_column(String(1))
-    age_group: Mapped[str | None] = mapped_column(String(5))
+    height: Mapped[int | None] = mapped_column()
+    weight: Mapped[int | None] = mapped_column()
+    shoe_size: Mapped[int | None] = mapped_column()
+    body_type: Mapped[str | None] = mapped_column(String(10))
+    personal_color: Mapped[str | None] = mapped_column(String(20))
     preferred_colors: Mapped[list[str]] = mapped_column(
         ARRAY(String(10)), server_default="{}"
     )
     avoid_colors: Mapped[list[str]] = mapped_column(
         ARRAY(String(10)), server_default="{}"
     )
-    style_tags: Mapped[list["StyleTag"]] = relationship(secondary="user_style_tags")
+    # 쓰기는 UserStyleTag 행으로만 한다. 같은 표를 두 곳에서 쓰면 충돌하기 때문이다.
+    style_tags: Mapped[list["StyleTag"]] = relationship(
+        secondary="user_style_tags", viewonly=True
+    )
 
 
 class UserStyleTag(Base):
@@ -74,16 +81,3 @@ class UserStyleTag(Base):
         ForeignKey("style_tags.id", ondelete="CASCADE"), primary_key=True, index=True
     )
 
-
-class UserBodySize(Base, TimestampMixin):
-    __tablename__ = "user_body_sizes"
-    __table_args__ = (UniqueConstraint("user_id", "category"),)
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    category: Mapped[str] = mapped_column(String(10))
-    shoulder: Mapped[float | None] = mapped_column(Numeric(5, 1, asdecimal=False))
-    chest: Mapped[float | None] = mapped_column(Numeric(5, 1, asdecimal=False))
-    waist: Mapped[float | None] = mapped_column(Numeric(5, 1, asdecimal=False))
-    length: Mapped[float | None] = mapped_column(Numeric(5, 1, asdecimal=False))
-    shoe_size: Mapped[int | None] = mapped_column()

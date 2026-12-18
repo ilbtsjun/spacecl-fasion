@@ -1,17 +1,8 @@
-from typing import Annotated
-
-from fastapi import APIRouter, Body
+from fastapi import APIRouter
 
 from app.core.deps import CurrentUser, DbSession
 from app.domains.user import service
-from app.domains.user.schemas import (
-    BodySizeIn,
-    BodySizeOut,
-    ProfileIn,
-    ProfileOut,
-    UserMe,
-    UserUpdate,
-)
+from app.domains.user.schemas import ProfileIn, ProfileOut, UserMe, UserUpdate
 
 router = APIRouter(prefix="/api/users", tags=["users"])
 
@@ -35,16 +26,3 @@ def get_profile(user: CurrentUser, db: DbSession):
 def save_profile(body: ProfileIn, user: CurrentUser, db: DbSession):
     return service.save_profile(db, user, body)
 
-
-@router.get("/me/sizes", response_model=list[BodySizeOut])
-def get_sizes(user: CurrentUser, db: DbSession):
-    return service.get_sizes(db, user)
-
-
-@router.put("/me/sizes", response_model=list[BodySizeOut])
-def save_sizes(
-    body: Annotated[list[BodySizeIn], Body(min_length=1, max_length=4)],
-    user: CurrentUser,
-    db: DbSession,
-):
-    return service.save_sizes(db, user, body)

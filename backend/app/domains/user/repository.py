@@ -8,7 +8,6 @@ from app.domains.product.models import StyleTag
 from app.domains.user.models import (
     RefreshToken,
     User,
-    UserBodySize,
     UserProfile,
     UserStyleTag,
 )
@@ -65,20 +64,8 @@ def count_style_tags(db: Session, tag_ids: list[int]) -> int:
     return db.scalar(stmt)
 
 
-def get_sizes(db: Session, user_id: int) -> list[UserBodySize]:
-    stmt = (
-        select(UserBodySize)
-        .where(UserBodySize.user_id == user_id)
-        .order_by(UserBodySize.category)
-    )
-    return list(db.scalars(stmt))
-
-
-def upsert_size(db: Session, user_id: int, data: dict) -> None:
-    stmt = insert(UserBodySize).values(user_id=user_id, **data)
-    stmt = stmt.on_conflict_do_update(
-        index_elements=["user_id", "category"],
-        # ORM을 거치지 않는 문장이라 onupdate가 동작하지 않아 직접 넣는다.
-        set_={**data, "updated_at": func.now()},
-    )
+def ensure_profile(db: Session, user_id: int) -> UserProfile:
+    # 첫 저장이 동시에 와도 행은 하나만 생긴다. 뒤 요청은 앞 요청의 커밋을 기다린다.
+    stmt = insert(UserProfile).values(user_id=user_id).on_conflict_do_nothing()
     db.execute(stmt)
+    return get_profile(db, user_id)
