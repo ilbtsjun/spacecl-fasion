@@ -6,7 +6,12 @@ from app.core.config import get_settings
 from app.core.deps import DbSession
 from app.core.exceptions import AppError
 from app.domains.auth import service
-from app.domains.auth.schemas import AuthUser, LoginRequest, SignupRequest, TokenResponse
+from app.domains.auth.schemas import (
+    AuthUser,
+    LoginRequest,
+    SignupRequest,
+    TokenResponse,
+)
 from app.domains.user.models import User
 from app.domains.user.schemas import UserMe
 
@@ -34,7 +39,12 @@ def clear_refresh_cookie(response: Response) -> None:
 def _token_response(access: str, user: User) -> TokenResponse:
     return TokenResponse(
         access_token=access,
-        user=AuthUser(id=user.id, nickname=user.nickname, role=user.role),
+        user=AuthUser(
+            id=user.id,
+            nickname=user.nickname,
+            role=user.role,
+            has_profile=user.has_profile,
+        ),
     )
 
 
