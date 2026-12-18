@@ -49,8 +49,10 @@ def register_exception_handlers(app: FastAPI) -> None:
         errors = exc.errors()
         if errors:
             first = errors[0]
-            if first.get("type") == "value_error":
-                message = str(first.get("ctx", {}).get("error", first.get("msg", "")))
+            # 직접 던진 ValueError만 ctx.error가 있다. EmailStr 같은 기본 오류는 필드명을 붙인다.
+            ctx_error = first.get("ctx", {}).get("error")
+            if ctx_error is not None:
+                message = str(ctx_error)
             else:
                 field = ".".join(
                     str(p)

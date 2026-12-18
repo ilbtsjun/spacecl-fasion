@@ -39,7 +39,14 @@ class UserUpdate(CamelModel):
 
 class ProfileIn(CamelModel):
     gender: Literal["M", "F", "N"] | None = None
-    age_group: Literal["10s", "20s", "30s", "40s+"] | None = None
+    height: int | None = Field(None, ge=100, le=250)
+    weight: int | None = Field(None, ge=20, le=250)
+    shoe_size: int | None = Field(None, ge=200, le=320, multiple_of=5)
+    # shortcut: 값 목록을 여기 둔다, 5단계에서 app/core/options.py로 옮긴다.
+    body_type: Literal["SLIM", "NORMAL", "CHUBBY", "MUSCULAR"] | None = None
+    personal_color: (
+        Literal["SPRING_WARM", "SUMMER_COOL", "AUTUMN_WARM", "WINTER_COOL"] | None
+    ) = None
     style_tag_ids: list[int] = Field(min_length=1, max_length=3)
     preferred_colors: list[str] = Field([], max_length=5)
     avoid_colors: list[str] = Field([], max_length=5)
@@ -66,41 +73,12 @@ class ProfileIn(CamelModel):
 
 class ProfileOut(CamelModel):
     gender: str | None
-    age_group: str | None
+    height: int | None
+    weight: int | None
+    shoe_size: int | None
+    body_type: str | None
+    personal_color: str | None
     style_tags: list[StyleTagOut]
     preferred_colors: list[str]
     avoid_colors: list[str]
 
-
-class BodySizeIn(CamelModel):
-    category: Literal["TOP", "BOTTOM", "OUTER", "SHOES"]
-    shoulder: float | None = Field(None, gt=0, le=200)
-    chest: float | None = Field(None, gt=0, le=200)
-    waist: float | None = Field(None, gt=0, le=200)
-    length: float | None = Field(None, gt=0, le=200)
-    shoe_size: int | None = Field(None, ge=200, le=320)
-
-    @model_validator(mode="after")
-    def check_body_size(self) -> "BodySizeIn":
-        body_sizes = [self.shoulder, self.chest, self.waist, self.length]
-        if self.category == "SHOES":
-            if self.shoe_size is None:
-                raise ValueError("신발 사이즈를 입력해 주세요.")
-            if any(v is not None for v in body_sizes):
-                raise ValueError("신발은 신발 사이즈만 입력합니다.")
-        else:
-            if all(v is None for v in body_sizes):
-                raise ValueError("실측을 하나 이상 입력해 주세요.")
-            if self.shoe_size is not None:
-                raise ValueError("신발 사이즈는 신발에만 입력합니다.")
-
-        return self
-
-
-class BodySizeOut(CamelModel):
-    category: Literal["TOP", "BOTTOM", "OUTER", "SHOES"]
-    shoulder: float | None
-    chest: float | None
-    waist: float | None
-    length: float | None
-    shoe_size: int | None
