@@ -6,6 +6,7 @@
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -41,6 +42,9 @@ def create_app() -> FastAPI:
     app.include_router(user_router)
     app.include_router(product_router)
     app.include_router(chat_router)
+
+    # 시드·업로드 이미지. 폴더가 아직 없어도 서버가 뜨게 check_dir=False.
+    app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR, check_dir=False), name="uploads")
 
     @app.get("/api/health", tags=["health"])
     def health(db: Session = Depends(get_db)) -> dict:
