@@ -2,12 +2,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from app.core.deps import DbSession, OptionalUser
+from app.core.deps import CurrentUser, DbSession, OptionalUser
 from app.core.pagination import Page, PageParams, page_params
+from app.domains.product import fit, service
 from app.domains.product import repository as repo
-from app.domains.product import service
 from app.domains.product.schemas import (
     CategoryOut,
+    FitCompareResult,
     ProductDetail,
     ProductListItem,
     ProductSearchParams,
@@ -51,3 +52,8 @@ def list_categories(db: DbSession):
 @router.get("/style-tags", response_model=list[StyleTagOut])
 def list_style_tags(db: DbSession):
     return repo.list_style_tags(db)
+
+
+@router.get("/products/{product_id}/fit", response_model=FitCompareResult)
+def fit_compare(product_id: int, user: CurrentUser, db: DbSession):
+    return fit.compare_product(db, user, product_id)
