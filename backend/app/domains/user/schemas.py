@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import Field, field_validator, model_validator
 
 from app.core.colors import normalize_color
+from app.core.options import BodyType, PersonalColor
 from app.core.schemas import CamelModel
 from app.domains.product.schemas import StyleTagOut
 
@@ -42,11 +43,8 @@ class ProfileIn(CamelModel):
     height: int | None = Field(None, ge=100, le=250)
     weight: int | None = Field(None, ge=20, le=250)
     shoe_size: int | None = Field(None, ge=200, le=320, multiple_of=5)
-    # shortcut: 값 목록을 여기 둔다, 5단계에서 app/core/options.py로 옮긴다.
-    body_type: Literal["SLIM", "NORMAL", "CHUBBY", "MUSCULAR"] | None = None
-    personal_color: (
-        Literal["SPRING_WARM", "SUMMER_COOL", "AUTUMN_WARM", "WINTER_COOL"] | None
-    ) = None
+    body_type: BodyType | None = None
+    personal_color: PersonalColor | None = None
     style_tag_ids: list[int] = Field(min_length=1, max_length=3)
     preferred_colors: list[str] = Field([], max_length=5)
     avoid_colors: list[str] = Field([], max_length=5)
@@ -81,4 +79,3 @@ class ProfileOut(CamelModel):
     style_tags: list[StyleTagOut]
     preferred_colors: list[str]
     avoid_colors: list[str]
-
