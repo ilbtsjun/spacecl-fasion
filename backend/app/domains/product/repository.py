@@ -1,3 +1,5 @@
+from collections.abc import Collection
+
 from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -106,5 +108,53 @@ def list_categories(db: Session) -> list[Category]:
 
 def list_style_tags(db: Session) -> list[StyleTag]:
     stmt = select(StyleTag).order_by(StyleTag.id)
+
+    return list(db.scalars(stmt))
+
+
+def candidates_for_slot(
+    db: Session,
+    slot: str,
+    max_price: int,
+    genders: Collection[str] | None,
+    exclude_ids: Collection[int] = (),
+) -> list[Product]:
+    # shortcut: 슬롯 후보를 전부 읽어 파이썬에서 점수를 매긴다, 상품이 수천 개가 되면 점수 일부를 SQL로 옮긴다.
+    price_expr = func.coalesce(Product.sale_price, Product.price)
+    stmt = (
+        select(Product)
+        .join(Category, Product.category_id == Category.id)
+        .where(
+            Category.slot == slot,
+            Product.status == "ON_SALE",
+            price_expr <= max_price,
+        )
+    )
+
+    if genders:
+        stmt = stmt.where(Product.gender.in_(genders))
+
+    if exclude_ids:
+        stmt = stmt.where(Product.id.not_in(exclude_ids))
+
+    # ON_SALE이어도 옵션 재고가 모두 0일 수 있다.
+    in_stock = select(ProductOption.id).where(
+        ProductOption.product_id == Product.id, ProductOption.stock > 0
+    )
+    stmt = (
+        stmt.where(exists(in_stock))
+        .options(selectinload(Product.style_tags), selectinload(Product.options))
+        .order_by(Product.id)
+    )
+
+    return list(db.scalars(stmt))
+
+
+def get_products(db: Session, ids: Collection[int]) -> list[Product]:
+    # HIDDEN도 돌려준다, 거를지는 서비스가 정한다.
+    if not ids:
+        return []
+
+    stmt = select(Product).where(Product.id.in_(ids)).options(selectinload(Product.category))
 
     return list(db.scalars(stmt))
