@@ -18,12 +18,11 @@ def get_or_create_cart(db: Session, user_id: int) -> Cart:
 
     cart = Cart(user_id=user_id)
     db.add(cart)
-    db.flush()  # 서비스가 바로 cart.id를 쓴다.
+    db.flush()
     return cart
 
 
 def find_item(db: Session, cart_id: int, option_id: int, outfit_id: int | None) -> CartItem | None:
-    # == None은 SQL에서 항상 거짓이라 일반 담기 줄(outfit_id NULL)을 못 찾는다.
     stmt = select(CartItem).where(
         CartItem.cart_id == cart_id,
         CartItem.option_id == option_id,
@@ -43,7 +42,6 @@ def list_items(db: Session, cart_id: int) -> list[CartItem]:
 
 
 def get_item(db: Session, item_id: int, user_id: int) -> CartItem | None:
-    # 회원 조건으로 조인해 남의 줄은 None이 된다.
     stmt = (
         select(CartItem)
         .join(Cart, CartItem.cart_id == Cart.id)

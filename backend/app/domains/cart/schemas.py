@@ -23,15 +23,15 @@ class CartLine(CamelModel):
     thumbnail_url: str | None
     color: str
     size: str
-    unit_price: int  # 담은 시점이 아니라 지금 가격, 주문 때 서버가 다시 계산한다.
+    unit_price: int
     quantity: int
     line_total: int
-    stock: int  # quantity가 더 크면 프론트가 경고한다.
+    stock: int
     sold_out: bool
     outfit_id: int | None
 
 
 class CartOut(CamelModel):
     items: list[CartLine]
-    total_price: int  # 품절 줄은 뺀 합계
+    total_price: int
     sold_out_count: int
