@@ -49,7 +49,7 @@ class Product(Base, TimestampMixin):
 
     category: Mapped["Category"] = relationship()
     images: Mapped[list["ProductImage"]] = relationship(order_by="ProductImage.sort_order")
-    options: Mapped[list["ProductOption"]] = relationship()
+    options: Mapped[list["ProductOption"]] = relationship(back_populates="product")
     measurements: Mapped[list["ProductMeasurement"]] = relationship()
     # 쓰기는 ProductStyleTag 행으로만 한다.
     style_tags: Mapped[list["StyleTag"]] = relationship(
@@ -72,6 +72,8 @@ class ProductOption(Base):
     size: Mapped[str] = mapped_column(String(10))
     stock: Mapped[int] = mapped_column(server_default="0")
     extra_price: Mapped[int] = mapped_column(server_default="0")
+
+    product: Mapped["Product"] = relationship(back_populates="options")
 
 
 class ProductMeasurement(Base):
