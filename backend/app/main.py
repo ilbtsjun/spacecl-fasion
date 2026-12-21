@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.exceptions import register_exception_handlers
+from app.domains.admin.router import router as admin_router
 from app.domains.auth.router import router as auth_router
 from app.domains.cart.router import router as cart_router
 from app.domains.chat.router import router as chat_router
@@ -50,6 +51,7 @@ def create_app() -> FastAPI:
     app.include_router(cart_router)
     app.include_router(order_router)
     app.include_router(chat_router)
+    app.include_router(admin_router)
     app.include_router(admin_order_router)
     app.include_router(admin_user_router)
 

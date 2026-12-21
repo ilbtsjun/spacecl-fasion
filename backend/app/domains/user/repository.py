@@ -83,3 +83,8 @@ def search_users(db: Session, keyword: str | None, page: PageParams) -> tuple[li
         )
     stmt = stmt.order_by(User.id.desc())
     return paginate(db, stmt, page)
+
+
+def count_users(db: Session) -> int:
+    stmt = select(func.count()).select_from(User).where(User.deleted_at.is_(None))
+    return db.scalar(stmt)

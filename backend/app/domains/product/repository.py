@@ -201,3 +201,20 @@ def refresh_sold_out(db: Session, product_ids: Collection[int]) -> None:
         .where(Product.id.in_(product_ids), Product.status != "HIDDEN")
         .values(status=case((in_stock, "ON_SALE"), else_="SOLD_OUT"))
     )
+
+
+def count_on_sale(db: Session) -> int:
+    stmt = select(func.count()).select_from(Product).where(Product.status == "ON_SALE")
+    return db.scalar(stmt)
+
+
+def low_stock_options(db: Session, max_stock: int, limit: int) -> list[ProductOption]:
+    stmt = (
+        select(ProductOption)
+        .join(Product, ProductOption.product_id == Product.id)
+        .where(ProductOption.stock.between(1, max_stock), Product.status != "HIDDEN")
+        .options(selectinload(ProductOption.product))
+        .order_by(ProductOption.stock.asc(), ProductOption.id.asc())
+        .limit(limit)
+    )
+    return list(db.scalars(stmt))
