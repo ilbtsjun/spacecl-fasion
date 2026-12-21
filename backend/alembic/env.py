@@ -7,6 +7,7 @@ from app.core.database import Base
 import app.domains.user.models  # noqa: F401
 import app.domains.product.models  # noqa: F401
 import app.domains.outfit.models  # noqa: F401
+import app.domains.cart.models  # noqa: F401
 
 from alembic import context
 
