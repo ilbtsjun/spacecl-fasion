@@ -158,3 +158,16 @@ def get_products(db: Session, ids: Collection[int]) -> list[Product]:
     stmt = select(Product).where(Product.id.in_(ids)).options(selectinload(Product.category))
 
     return list(db.scalars(stmt))
+
+
+def get_options(db: Session, ids: Collection[int]) -> list[ProductOption]:
+    if not ids:
+        return []
+
+    stmt = (
+        select(ProductOption)
+        .where(ProductOption.id.in_(ids))
+        .options(selectinload(ProductOption.product))
+    )
+
+    return list(db.scalars(stmt))
