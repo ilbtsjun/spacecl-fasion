@@ -1,9 +1,9 @@
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import not_found
+from app.core.exceptions import AppError, not_found
 from app.core.pagination import Page, PageParams
 from app.domains.product import repository as repo
-from app.domains.product.models import Product
+from app.domains.product.models import Product, ProductOption
 from app.domains.product.schemas import (
     CategoryBrief,
     CategoryOut,
@@ -23,6 +23,18 @@ SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL"]
 
 def final_price(product: Product) -> int:
     return product.sale_price if product.sale_price is not None else product.price
+
+
+def option_price(option: ProductOption) -> int:
+    return final_price(option.product) + option.extra_price
+
+
+def out_of_stock(option: ProductOption) -> AppError:
+    return AppError(
+        409,
+        "OUT_OF_STOCK",
+        f"{option.product.name} {option.color}/{option.size}는 {option.stock}개 남았습니다.",
+    )
 
 
 def size_key(size: str) -> tuple:
