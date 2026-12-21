@@ -1,3 +1,5 @@
+from datetime import date, datetime
+
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -45,10 +47,22 @@ def search_orders(
     return paginate(db, stmt, page)
 
 
-def user_stats(db: Session, user_id: int) -> tuple[int, int]:
+def order_stats(db: Session, user_id: int | None = None) -> tuple[int, int]:
     stmt = select(
         func.count(),
         func.coalesce(func.sum(Order.total_price), 0),
-    ).where(Order.user_id == user_id, Order.status != "CANCELED")
+    ).where(Order.status != "CANCELED")
+    if user_id is not None:
+        stmt = stmt.where(Order.user_id == user_id)
     count, total = db.execute(stmt).one()
     return count, total
+
+
+def daily_stats(db: Session, since: datetime) -> dict[date, tuple[int, int]]:
+    day = func.date(func.timezone("Asia/Seoul", Order.ordered_at))
+    stmt = (
+        select(day, func.count(), func.sum(Order.total_price))
+        .where(Order.ordered_at >= since, Order.status != "CANCELED")
+        .group_by(day)
+    )
+    return {d: (count, total) for d, count, total in db.execute(stmt)}

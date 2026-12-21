@@ -65,7 +65,7 @@ def admin_get(db: Session, user_id: int) -> AdminUserDetail:
     if user is None:
         raise not_found("회원")
 
-    count, total = order_repo.user_stats(db, user_id)
+    count, total = order_repo.order_stats(db, user_id)
     return AdminUserDetail(
         **_to_admin_item(user).model_dump(),
         phone=mask_phone(user.phone),
