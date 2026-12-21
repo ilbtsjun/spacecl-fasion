@@ -7,30 +7,18 @@ from app.domains.cart.schemas import CartItemIn, CartItemUpdate, CartLine, CartO
 from app.domains.outfit import repository as outfit_repo
 from app.domains.product import repository as product_repo
 from app.domains.product.models import ProductOption
-from app.domains.product.service import final_price
+from app.domains.product.service import option_price, out_of_stock
 from app.domains.user.models import User
-
-
-def _unit_price(option: ProductOption) -> int:
-    return final_price(option.product) + option.extra_price
 
 
 def _is_sold_out(option: ProductOption) -> bool:
     return option.stock == 0 or option.product.status != "ON_SALE"
 
 
-def _out_of_stock(option: ProductOption) -> AppError:
-    return AppError(
-        409,
-        "OUT_OF_STOCK",
-        f"{option.product.name} {option.color}/{option.size}는 {option.stock}개 남았습니다.",
-    )
-
-
 def _line(item: CartItem) -> CartLine:
     option = item.option
     product = option.product
-    unit_price = _unit_price(option)
+    unit_price = option_price(option)
 
     return CartLine(
         id=item.id,
@@ -71,7 +59,7 @@ def add_item(db: Session, user: User, body: CartItemIn) -> CartOut:
     existing = repo.find_item(db, cart.id, option.id, None)
     new_qty = (existing.quantity if existing else 0) + body.quantity
     if new_qty > option.stock:
-        raise _out_of_stock(option)
+        raise out_of_stock(option)
 
     if existing:
         existing.quantity = new_qty
@@ -99,7 +87,7 @@ def add_outfit(db: Session, user: User, outfit_id: int, body: OutfitToCartIn) ->
         existing = repo.find_item(db, cart.id, o.id, outfit.id)
         qty = (existing.quantity if existing else 0) + 1
         if _is_sold_out(o) or qty > o.stock:
-            raise _out_of_stock(o)
+            raise out_of_stock(o)
         pending.append((o, existing))
 
     for o, existing in pending:
@@ -118,7 +106,7 @@ def update_item(db: Session, user: User, item_id: int, body: CartItemUpdate) -> 
         raise not_found("장바구니 상품")
 
     if body.quantity > item.option.stock:
-        raise _out_of_stock(item.option)
+        raise out_of_stock(item.option)
 
     item.quantity = body.quantity
     db.commit()
