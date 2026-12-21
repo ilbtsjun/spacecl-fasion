@@ -1,4 +1,4 @@
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.pagination import PageParams, paginate
@@ -43,3 +43,12 @@ def search_orders(
         )
     stmt = stmt.order_by(Order.ordered_at.desc(), Order.id.desc()).options(_WITH_ITEMS)
     return paginate(db, stmt, page)
+
+
+def user_stats(db: Session, user_id: int) -> tuple[int, int]:
+    stmt = select(
+        func.count(),
+        func.coalesce(func.sum(Order.total_price), 0),
+    ).where(Order.user_id == user_id, Order.status != "CANCELED")
+    count, total = db.execute(stmt).one()
+    return count, total
