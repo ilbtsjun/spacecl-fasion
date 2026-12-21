@@ -4,10 +4,12 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import not_found
+from app.core.exceptions import AppError, not_found
+from app.core.pagination import Page, PageParams
 from app.domains.cart import repository as cart_repo
+from app.domains.order import repository as order_repo
 from app.domains.order.models import Order, OrderItem
-from app.domains.order.schemas import OrderCreate, OrderItemOut, OrderOut
+from app.domains.order.schemas import OrderCreate, OrderItemOut, OrderListItem, OrderOut
 from app.domains.product import repository as product_repo
 from app.domains.product.service import option_price, out_of_stock
 from app.domains.user.models import User
@@ -105,6 +107,53 @@ def place_order(db: Session, user: User, body: OrderCreate) -> OrderOut:
         user.phone = body.phone
         user.address = body.address
 
+    db.commit()
+
+    return _to_out(order)
+
+
+def get_mine(db: Session, user: User, order_id: int) -> OrderOut:
+    order = order_repo.get_order(db, order_id, user.id)
+    if order is None:
+        raise not_found("주문")
+
+    return _to_out(order)
+
+
+def list_mine(db: Session, user: User, status: str | None, page: PageParams) -> Page[OrderListItem]:
+    orders, total = order_repo.list_by_user(db, user.id, status, page)
+    items = [
+        OrderListItem(
+            id=o.id,
+            order_number=o.order_number,
+            status=o.status,
+            total_price=o.total_price,
+            ordered_at=o.ordered_at,
+            first_item_name=o.items[0].product_name,
+            item_count=len(o.items),
+            thumbnail_url=o.items[0].product.thumbnail_url,
+        )
+        for o in orders
+    ]
+
+    return Page(items=items, total=total, page=page.page, page_size=page.page_size)
+
+
+def cancel_mine(db: Session, user: User, order_id: int) -> OrderOut:
+    order = order_repo.get_order(db, order_id, user.id, for_update=True)
+    if order is None:
+        raise not_found("주문")
+    if order.status != "PAID":
+        raise AppError(409, "INVALID_STATUS", "결제 완료 상태의 주문만 취소할 수 있습니다.")
+
+    qty = {i.option_id: i.quantity for i in order.items}
+    options = product_repo.lock_options(db, qty)
+    for o in options:
+        o.stock += qty[o.id]
+    product_repo.refresh_sold_out(db, {o.product_id for o in options})
+
+    order.status = "CANCELED"
+    order.canceled_at = datetime.now(KST)
     db.commit()
 
     return _to_out(order)
