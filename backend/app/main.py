@@ -16,6 +16,7 @@ from app.core.exceptions import register_exception_handlers
 from app.domains.auth.router import router as auth_router
 from app.domains.cart.router import router as cart_router
 from app.domains.chat.router import router as chat_router
+from app.domains.order.router import router as order_router
 from app.domains.outfit.router import router as outfit_router
 from app.domains.product.router import router as product_router
 from app.domains.user.router import router as user_router
@@ -45,6 +46,7 @@ def create_app() -> FastAPI:
     app.include_router(product_router)
     app.include_router(outfit_router)
     app.include_router(cart_router)
+    app.include_router(order_router)
     app.include_router(chat_router)
 
     # 시드·업로드 이미지. 폴더가 아직 없어도 서버가 뜨게 check_dir=False.
