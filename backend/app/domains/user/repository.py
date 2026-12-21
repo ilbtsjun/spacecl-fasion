@@ -1,9 +1,10 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.pagination import PageParams, paginate
 from app.domains.product.models import StyleTag
 from app.domains.user.models import (
     RefreshToken,
@@ -69,3 +70,16 @@ def ensure_profile(db: Session, user_id: int) -> UserProfile:
     stmt = insert(UserProfile).values(user_id=user_id).on_conflict_do_nothing()
     db.execute(stmt)
     return get_profile(db, user_id)
+
+
+def search_users(db: Session, keyword: str | None, page: PageParams) -> tuple[list[User], int]:
+    stmt = select(User)
+    if keyword:
+        stmt = stmt.where(
+            or_(
+                User.email.icontains(keyword, autoescape=True),
+                User.nickname.icontains(keyword, autoescape=True),
+            )
+        )
+    stmt = stmt.order_by(User.id.desc())
+    return paginate(db, stmt, page)
