@@ -1,4 +1,6 @@
-from sqlalchemy import select
+from collections.abc import Collection
+
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.domains.cart.models import Cart, CartItem
@@ -49,3 +51,18 @@ def get_item(db: Session, item_id: int, user_id: int) -> CartItem | None:
         .options(selectinload(CartItem.option).selectinload(ProductOption.product))
     )
     return db.scalar(stmt)
+
+
+def get_items_by_ids(db: Session, item_ids: Collection[int], user_id: int) -> list[CartItem]:
+    stmt = (
+        select(CartItem)
+        .join(Cart, CartItem.cart_id == Cart.id)
+        .where(CartItem.id.in_(item_ids), Cart.user_id == user_id)
+        .order_by(CartItem.id)
+        .with_for_update(of=CartItem)
+    )
+    return list(db.scalars(stmt))
+
+
+def delete_items(db: Session, item_ids: Collection[int]) -> None:
+    db.execute(delete(CartItem).where(CartItem.id.in_(item_ids)))

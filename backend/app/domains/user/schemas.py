@@ -8,6 +8,8 @@ from app.core.schemas import CamelModel
 from app.domains.product.schemas import StyleTagOut
 
 
+PHONE_PATTERN = r"^01[0-9]-?\d{3,4}-?\d{4}$"
+
 class UserMe(CamelModel):
     id: int
     email: str
@@ -21,7 +23,7 @@ class UserMe(CamelModel):
 
 class UserUpdate(CamelModel):
     nickname: str | None = Field(None, min_length=2, max_length=20)
-    phone: str | None = Field(None, pattern=r"^01[0-9]-?\d{3,4}-?\d{4}$")
+    phone: str | None = Field(None, pattern=PHONE_PATTERN)
     address: str | None = Field(None, max_length=200)
 
     @field_validator("nickname", mode="before")
