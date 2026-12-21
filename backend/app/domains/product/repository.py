@@ -1,6 +1,6 @@
 from collections.abc import Collection
 
-from sqlalchemy import exists, func, or_, select
+from sqlalchemy import case, exists, func, or_, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.pagination import PageParams, paginate
@@ -171,3 +171,33 @@ def get_options(db: Session, ids: Collection[int]) -> list[ProductOption]:
     )
 
     return list(db.scalars(stmt))
+
+
+def lock_options(db: Session, ids: Collection[int]) -> list[ProductOption]:
+    stmt = (
+        select(ProductOption)
+        .where(ProductOption.id.in_(ids))
+        .order_by(ProductOption.id)
+        .options(selectinload(ProductOption.product))
+        .with_for_update(of=ProductOption, key_share=True)
+        .execution_options(populate_existing=True)
+    )
+
+    return list(db.scalars(stmt))
+
+
+def refresh_sold_out(db: Session, product_ids: Collection[int]) -> None:
+    db.flush()
+    db.execute(
+        select(Product.id)
+        .where(Product.id.in_(product_ids))
+        .order_by(Product.id)
+        .with_for_update(key_share=True)
+    )
+
+    in_stock = exists().where(ProductOption.product_id == Product.id, ProductOption.stock > 0)
+    db.execute(
+        update(Product)
+        .where(Product.id.in_(product_ids), Product.status != "HIDDEN")
+        .values(status=case((in_stock, "ON_SALE"), else_="SOLD_OUT"))
+    )
