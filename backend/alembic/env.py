@@ -9,6 +9,7 @@ import app.domains.product.models  # noqa: F401
 import app.domains.outfit.models  # noqa: F401
 import app.domains.cart.models  # noqa: F401
 import app.domains.order.models  # noqa: F401
+import app.domains.faq.models  # noqa: F401
 
 from alembic import context
 
