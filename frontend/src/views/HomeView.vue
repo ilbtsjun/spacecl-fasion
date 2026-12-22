@@ -1,39 +1,37 @@
 
 <script setup lang="ts">
-import ProductCard from '../components/ProductCard.vue'
+import { ref, onMounted } from 'vue'
+import ProductCard from '@/components/ProductCard.vue'
+import { http } from '@/api/http'
 
-const popularProducts = [
-  {
-    id: 1,
-    brand: 'SAMPLE',
-    name: '오버핏 울 코트',
-    price: 129000,
-  },
-  {
-    id: 2,
-    brand: 'SAMPLE',
-    name: '테일러드 재킷',
-    price: 89000,
-  },
-  {
-    id: 3,
-    brand: 'SAMPLE',
-    name: '베이직 니트',
-    price: 49000,
-  },
-  {
-    id: 4,
-    brand: 'SAMPLE',
-    name: '와이드 팬츠',
-    price: 69000,
-  },
-  {
-    id: 5,
-    brand: 'SAMPLE',
-    name: '레더 더비 슈즈',
-    price: 89000,
-  },
-]
+interface Product {
+  id: number
+  name: string
+  brand: string
+  finalPrice: number
+  thumbnailUrl: string | null
+}
+
+const popularProducts = ref<Product[]>([])
+const isLoading = ref(true)
+const errorMessage = ref('')
+
+const fetchPopularProducts = async () => {
+  try {
+    const { data } = await http.get<Product[]>('/products/popular', {
+      params: { limit: 5 },
+    })
+
+    popularProducts.value = data
+  } catch (error) {
+    console.error('인기 상품 조회 실패:', error)
+    errorMessage.value = '상품을 불러오지 못했습니다.'
+  } finally {
+    isLoading.value = false
+  }
+}
+
+onMounted(fetchPopularProducts)
 </script>
 
 <template>
@@ -70,14 +68,23 @@ const popularProducts = [
         <p>지금 인기 있는 상품</p>
     </div>
 
-    <div class="product-grid">
-        <ProductCard
+    <p v-if="isLoading">상품을 불러오는 중입니다.</p>
+
+    <p v-else-if="errorMessage">{{ errorMessage }}</p>
+
+    <p v-else-if="popularProducts.length === 0">
+      등록된 인기 상품이 없습니다.
+    </p>
+
+    <div v-else class="product-grid">
+      <ProductCard
         v-for="product in popularProducts"
         :key="product.id"
         :name="product.name"
         :brand="product.brand"
-        :price="product.price"
-        />
+        :price="product.finalPrice"
+        :image-url="product.thumbnailUrl ?? undefined"
+      />
     </div>
 
     </section>

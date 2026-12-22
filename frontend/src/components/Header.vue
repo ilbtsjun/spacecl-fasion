@@ -1,21 +1,39 @@
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
+import { http } from '@/api/http'
 
 defineOptions({ name: 'SiteHeader' })
 
 const router = useRouter()
 const search = ref('')
 
+interface Category {
+  id: number | null
+  name: string
+}
+
 // 상품 카테고리
-const categories = [
-  { name: '전체', value: '' },
-  { name: '상의', value: 'top' },
-  { name: '하의', value: 'bottom' },
-  { name: '아우터', value: 'outer' },
-  { name: '신발', value: 'shoes' },
-]
+const categories = ref<Category[]>([
+  { id: null, name: '전체' },
+])
+
+// 카테고리 API 요청
+const fetchCategories = async () => {
+  try {
+    const { data } = await http.get<Category[]>('/categories')
+
+    categories.value = [
+      { id: null, name: '전체' },
+      ...data,
+    ]
+  } catch (error) {
+    console.error('카테고리 조회 실패:', error)
+  }
+}
+
+onMounted(fetchCategories)
 
 // 상품 검색
 function handleSearch() {
@@ -83,12 +101,12 @@ function handleSearch() {
         <!-- 상품 카테고리 -->
         <RouterLink
           v-for="category in categories"
-          :key="category.name"
+          :key="category.id ?? 'all'"
           :to="{
             path: '/products',
-            query: category.value
-              ? { category: category.value }
-              : {},
+            query: category.id === null
+              ? {}
+              : { categoryId: category.id },
           }"
           class="nav-link"
         >
