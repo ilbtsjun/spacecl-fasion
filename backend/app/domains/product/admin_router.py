@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Query
 from app.core.deps import DbSession, get_admin_user
 from app.core.pagination import Page, PageParams, page_params
 from app.domains.product import service
-from app.domains.product.schemas import AdminProductItem, ProductDetail, ProductStatus
+from app.domains.product.schemas import AdminProductItem, ProductDetail, ProductIn, ProductStatus
 
 router = APIRouter(
     prefix="/api/admin/products",
@@ -28,3 +28,18 @@ def list_products(
 @router.get("/{product_id}", response_model=ProductDetail)
 def get_product(product_id: int, db: DbSession):
     return service.get_detail(db, None, product_id, include_hidden=True)
+
+
+@router.post("", response_model=ProductDetail, status_code=201)
+def create_product(body: ProductIn, db: DbSession):
+    return service.admin_create(db, body)
+
+
+@router.put("/{product_id}", response_model=ProductDetail)
+def update_product(product_id: int, body: ProductIn, db: DbSession):
+    return service.admin_update(db, product_id, body)
+
+
+@router.delete("/{product_id}", status_code=204)
+def hide_product(product_id: int, db: DbSession):
+    service.admin_hide(db, product_id)
