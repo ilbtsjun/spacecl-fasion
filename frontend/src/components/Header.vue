@@ -1,12 +1,13 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { RouterLink, useRouter, useRoute } from 'vue-router'
 import { http } from '@/api/http'
 
 defineOptions({ name: 'SiteHeader' })
 
 const router = useRouter()
+const route = useRoute()
 const search = ref('')
 
 interface Category {
@@ -109,6 +110,15 @@ function handleSearch() {
               : { categoryId: category.id },
           }"
           class="nav-link"
+          active-class="category-route-active"
+          exact-active-class="category-route-exact-active"
+          :class="{
+            'is-selected':
+              route.path === '/products' &&
+              (category.id === null
+                ? route.query.categoryId == null
+                : String(route.query.categoryId) === String(category.id))
+          }"
         >
           {{ category.name }}
         </RouterLink>
@@ -254,7 +264,8 @@ function handleSearch() {
 }
 
 .nav-link:hover,
-.nav-link.router-link-exact-active {
+.nav-link.router-link-exact-active,
+.nav-link.is-selected {
   box-shadow: inset 0 -2px #111;
 }
 
