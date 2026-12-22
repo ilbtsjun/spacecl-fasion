@@ -48,3 +48,30 @@ class MessageResponse(CamelModel):
     is_failed: bool = False
     created_at: datetime
     products: list[ProductCard] = []
+
+
+class ChatLogItem(CamelModel):
+    session_id: str
+    user_id: int | None
+    last_message_at: datetime
+    message_count: int
+    failed_count: int
+    question: str | None
+    answer: str | None
+
+
+class ChatLogMessage(CamelModel):
+    id: int
+    role: str
+    content: str
+    is_failed: bool
+    model_name: str | None
+    latency_ms: int | None
+    created_at: datetime
+
+
+class ChatLogDetail(CamelModel):
+    session_id: str
+    user_id: int | None
+    started_at: datetime
+    messages: list[ChatLogMessage]
