@@ -4,13 +4,15 @@ from app.core.exceptions import AppError, not_found
 from app.core.options import PERSONAL_COLOR_COLORS
 from app.core.pagination import Page, PageParams
 from app.domains.product import repository as repo
-from app.domains.product.models import Category, Product, ProductOption
+from app.domains.product.models import Category, Product, ProductMeasurement, ProductOption
 from app.domains.product.schemas import (
     AdminProductItem,
     CategoryBrief,
     CategoryOut,
     MeasurementOut,
+    OptionIn,
     OptionOut,
+    OptionUpdate,
     ProductDetail,
     ProductImageOut,
     ProductIn,
@@ -24,6 +26,17 @@ from app.domains.user.models import User, UserProfile
 
 
 SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL"]
+
+
+def _option_out(o: ProductOption) -> OptionOut:
+    return OptionOut(
+        id=o.id,
+        color=o.color,
+        size=o.size,
+        stock=o.stock,
+        extra_price=o.extra_price,
+        sold_out=o.stock == 0,
+    )
 
 
 def final_price(product: Product) -> int:
@@ -105,17 +118,7 @@ def get_detail(
 
     options = sorted(product.options, key=lambda o: (o.color, size_key(o.size)))
     measurements = sorted(product.measurements, key=lambda m: size_key(m.size))
-    option_items = [
-        OptionOut(
-            id=o.id,
-            color=o.color,
-            size=o.size,
-            stock=o.stock,
-            extra_price=o.extra_price,
-            sold_out=o.stock == 0,
-        )
-        for o in options
-    ]
+    option_items = [_option_out(o) for o in options]
 
     return ProductDetail(
         **to_list_item(product).model_dump(),
@@ -227,3 +230,45 @@ def admin_hide(db: Session, product_id: int) -> None:
         raise not_found("상품")
     product.status = "HIDDEN"
     db.commit()
+
+
+def admin_add_option(db: Session, product_id: int, body: OptionIn) -> OptionOut:
+    product = repo.get_product(db, product_id, include_hidden=True)
+    if product is None:
+        raise not_found("상품")
+    if repo.find_option(db, product_id, body.color, body.size) is not None:
+        raise AppError(409, "DUPLICATE_OPTION", "이미 같은 옵션이 있습니다.")
+
+    option = ProductOption(
+        product_id=product_id,
+        color=body.color,
+        size=body.size,
+        stock=body.stock,
+        extra_price=body.extra_price,
+    )
+    db.add(option)
+
+    sizes = body.model_dump(include={"shoulder", "chest", "waist", "length"}, exclude_none=True)
+    if sizes:
+        measurement = repo.get_measurement(db, product_id, body.size)
+        if measurement is None:
+            measurement = ProductMeasurement(product_id=product_id, size=body.size)
+            db.add(measurement)
+        for key, value in sizes.items():
+            setattr(measurement, key, value)
+
+    repo.refresh_sold_out(db, [product_id])
+    db.commit()
+    return _option_out(option)
+
+
+def admin_update_option(db: Session, option_id: int, body: OptionUpdate) -> OptionOut:
+    options = repo.lock_options(db, [option_id])
+    if not options:
+        raise not_found("옵션")
+    option = options[0]
+    for key, value in body.model_dump(exclude_none=True).items():
+        setattr(option, key, value)
+    repo.refresh_sold_out(db, [option.product_id])
+    db.commit()
+    return _option_out(option)
