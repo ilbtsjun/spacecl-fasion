@@ -5,10 +5,24 @@ from fastapi import APIRouter, Depends, Query
 from app.core.deps import DbSession, get_admin_user
 from app.core.pagination import Page, PageParams, page_params
 from app.domains.product import service
-from app.domains.product.schemas import AdminProductItem, ProductDetail, ProductIn, ProductStatus
+from app.domains.product.schemas import (
+    AdminProductItem,
+    OptionIn,
+    OptionOut,
+    OptionUpdate,
+    ProductDetail,
+    ProductIn,
+    ProductStatus,
+)
 
 router = APIRouter(
     prefix="/api/admin/products",
+    tags=["admin"],
+    dependencies=[Depends(get_admin_user)],
+)
+
+option_router = APIRouter(
+    prefix="/api/admin/options",
     tags=["admin"],
     dependencies=[Depends(get_admin_user)],
 )
@@ -43,3 +57,13 @@ def update_product(product_id: int, body: ProductIn, db: DbSession):
 @router.delete("/{product_id}", status_code=204)
 def hide_product(product_id: int, db: DbSession):
     service.admin_hide(db, product_id)
+
+
+@router.post("/{product_id}/options", response_model=OptionOut, status_code=201)
+def add_option(product_id: int, body: OptionIn, db: DbSession):
+    return service.admin_add_option(db, product_id, body)
+
+
+@option_router.patch("/{option_id}", response_model=OptionOut)
+def update_option(option_id: int, body: OptionUpdate, db: DbSession):
+    return service.admin_update_option(db, option_id, body)

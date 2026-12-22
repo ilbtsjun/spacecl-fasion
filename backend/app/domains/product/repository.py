@@ -8,6 +8,7 @@ from app.domains.order.models import Order, OrderItem
 from app.domains.product.models import (
     Category,
     Product,
+    ProductMeasurement,
     ProductOption,
     ProductStyleTag,
     StyleTag,
@@ -330,3 +331,20 @@ def count_style_tags(db: Session, ids: list[int]) -> int:
 def replace_style_tags(db: Session, product_id: int, tag_ids: list[int]) -> None:
     db.execute(delete(ProductStyleTag).where(ProductStyleTag.product_id == product_id))
     db.add_all([ProductStyleTag(product_id=product_id, style_tag_id=t) for t in tag_ids])
+
+
+def find_option(db: Session, product_id: int, color: str, size: str) -> ProductOption | None:
+    stmt = select(ProductOption).where(
+        ProductOption.product_id == product_id,
+        ProductOption.color == color,
+        ProductOption.size == size,
+    )
+    return db.scalar(stmt)
+
+
+def get_measurement(db: Session, product_id: int, size: str) -> ProductMeasurement | None:
+    stmt = select(ProductMeasurement).where(
+        ProductMeasurement.product_id == product_id,
+        ProductMeasurement.size == size,
+    )
+    return db.scalar(stmt)
