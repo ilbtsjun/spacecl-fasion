@@ -4,6 +4,7 @@
 """
 
 import json
+import random
 import shutil
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -14,6 +15,9 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.core.security import hash_password
+from app.domains.order.models import Order
+from app.domains.order.schemas import OrderCreate
+from app.domains.order.service import KST, cancel_mine, place_order
 from app.domains.product.models import (
     Category,
     Product,
@@ -43,6 +47,7 @@ USER1_PROFILE = {
     "personal_color": "SUMMER_COOL",
 }
 USER1_TAGS = ["캐주얼", "미니멀"]
+ORDER_COUNT = 30
 
 
 def copy_images() -> int:
@@ -155,6 +160,53 @@ def seed_users(db: Session, password: str) -> None:
     db.commit()
 
 
+def seed_orders(db: Session) -> None:
+    if db.scalar(select(func.count()).select_from(Order)):
+        print("주문이 이미 있어 건너뜁니다")
+        return
+
+    emails = [email for email, _, role in USERS if role == "USER"]
+    users = db.scalars(select(User).where(User.email.in_(emails)).order_by(User.id)).all()
+    if not users:
+        print("시드 회원이 없어 주문은 건너뜁니다")
+        return
+
+    rng = random.Random(7)
+    options = db.scalars(
+        select(ProductOption.id)
+        .join(Product)
+        .where(Product.status == "ON_SALE", ProductOption.stock >= 20)
+        .order_by(ProductOption.id)
+    ).all()
+    # 앞쪽 상품일수록 많이 팔리게 해서 인기 순위에 차이를 만든다.
+    pool = rng.sample(options, 12)
+    weights = range(len(pool), 0, -1)
+
+    for n in range(ORDER_COUNT):
+        user = users[n % len(users)]
+        picked = rng.choices(pool, weights, k=rng.randint(1, 3))
+        body = OrderCreate(
+            items=[{"option_id": o, "quantity": rng.randint(1, 2)} for o in picked],
+            receiver_name=user.nickname,
+            phone="010-0000-0000",
+            address="서울시 테스트구 시드로 1",
+        )
+        order = db.get(Order, place_order(db, user, body).id)
+
+        days_ago = 6 - n * 7 // ORDER_COUNT
+        ordered_at = datetime.now(KST) - timedelta(days=days_ago, minutes=rng.randint(1, 180))
+        order.order_number = f"{ordered_at:%Y%m%d}{order.order_number[8:]}"
+        order.ordered_at = ordered_at
+        if n % 7 == 3:
+            cancel_mine(db, user, order.id)
+            order.canceled_at = ordered_at + timedelta(hours=1)
+        elif days_ago >= 4:
+            order.status = "DELIVERED"
+        elif days_ago >= 2:
+            order.status = "SHIPPING"
+        db.commit()
+
+
 def main() -> None:
     print(f"이미지 복사 {copy_images()}개")
     with SessionLocal() as db:
@@ -168,7 +220,9 @@ def main() -> None:
         else:
             print("SEED_PASSWORD가 없어 회원은 건너뜁니다")
 
-        for model in (Category, StyleTag, Product, User):
+        seed_orders(db)
+
+        for model in (Category, StyleTag, Product, User, Order):
             count = db.scalar(select(func.count()).select_from(model))
             print(f"{model.__tablename__}: {count}")
 
