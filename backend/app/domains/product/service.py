@@ -1,10 +1,18 @@
+from fastapi import UploadFile
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import AppError, not_found
 from app.core.options import PERSONAL_COLOR_COLORS
 from app.core.pagination import Page, PageParams
+from app.core.storage import save_image
 from app.domains.product import repository as repo
-from app.domains.product.models import Category, Product, ProductMeasurement, ProductOption
+from app.domains.product.models import (
+    Category,
+    Product,
+    ProductImage,
+    ProductMeasurement,
+    ProductOption,
+)
 from app.domains.product.schemas import (
     AdminProductItem,
     CategoryBrief,
@@ -272,3 +280,21 @@ def admin_update_option(db: Session, option_id: int, body: OptionUpdate) -> Opti
     repo.refresh_sold_out(db, [option.product_id])
     db.commit()
     return _option_out(option)
+
+
+def admin_add_image(db: Session, product_id: int, file: UploadFile) -> ProductImageOut:
+    product = repo.get_product(db, product_id, include_hidden=True)
+    if product is None:
+        raise not_found("상품")
+
+    url = save_image(file, "products")
+    image = ProductImage(
+        product_id=product_id,
+        image_url=url,
+        sort_order=repo.next_image_order(db, product_id),
+    )
+    db.add(image)
+    if product.thumbnail_url is None:
+        product.thumbnail_url = url
+    db.commit()
+    return ProductImageOut.model_validate(image)

@@ -8,6 +8,7 @@ from app.domains.order.models import Order, OrderItem
 from app.domains.product.models import (
     Category,
     Product,
+    ProductImage,
     ProductMeasurement,
     ProductOption,
     ProductStyleTag,
@@ -346,5 +347,12 @@ def get_measurement(db: Session, product_id: int, size: str) -> ProductMeasureme
     stmt = select(ProductMeasurement).where(
         ProductMeasurement.product_id == product_id,
         ProductMeasurement.size == size,
+    )
+    return db.scalar(stmt)
+
+
+def next_image_order(db: Session, product_id: int) -> int:
+    stmt = select(func.coalesce(func.max(ProductImage.sort_order), -1) + 1).where(
+        ProductImage.product_id == product_id
     )
     return db.scalar(stmt)
