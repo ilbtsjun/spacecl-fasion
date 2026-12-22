@@ -17,6 +17,11 @@ from app.domains.user.models import User
 
 KST = timezone(timedelta(hours=9))
 
+ALLOWED_TRANSITIONS = {
+    "PAID": {"SHIPPING", "CANCELED"},
+    "SHIPPING": {"DELIVERED"},
+}
+
 
 def _order_number() -> str:
     return f"{datetime.now(KST):%Y%m%d}-{secrets.token_hex(4).upper()}"
@@ -51,6 +56,36 @@ def _to_out(order: Order) -> OrderOut:
         canceled_at=order.canceled_at,
         items=items,
     )
+
+
+def _to_page(orders: list[Order], total: int, page: PageParams) -> Page[OrderListItem]:
+    items = [
+        OrderListItem(
+            id=o.id,
+            order_number=o.order_number,
+            status=o.status,
+            total_price=o.total_price,
+            ordered_at=o.ordered_at,
+            first_item_name=o.items[0].product_name,
+            item_count=len(o.items),
+            thumbnail_url=o.items[0].product.thumbnail_url,
+            receiver_name=o.receiver_name,
+        )
+        for o in orders
+    ]
+
+    return Page(items=items, total=total, page=page.page, page_size=page.page_size)
+
+
+def _cancel(db: Session, order: Order) -> None:
+    qty = {i.option_id: i.quantity for i in order.items}
+    options = product_repo.lock_options(db, qty)
+    for o in options:
+        o.stock += qty[o.id]
+    product_repo.refresh_sold_out(db, {o.product_id for o in options})
+
+    order.status = "CANCELED"
+    order.canceled_at = datetime.now(KST)
 
 
 def place_order(db: Session, user: User, body: OrderCreate) -> OrderOut:
@@ -122,21 +157,7 @@ def get_mine(db: Session, user: User, order_id: int) -> OrderOut:
 
 def list_mine(db: Session, user: User, status: str | None, page: PageParams) -> Page[OrderListItem]:
     orders, total = order_repo.list_by_user(db, user.id, status, page)
-    items = [
-        OrderListItem(
-            id=o.id,
-            order_number=o.order_number,
-            status=o.status,
-            total_price=o.total_price,
-            ordered_at=o.ordered_at,
-            first_item_name=o.items[0].product_name,
-            item_count=len(o.items),
-            thumbnail_url=o.items[0].product.thumbnail_url,
-        )
-        for o in orders
-    ]
-
-    return Page(items=items, total=total, page=page.page, page_size=page.page_size)
+    return _to_page(orders, total, page)
 
 
 def cancel_mine(db: Session, user: User, order_id: int) -> OrderOut:
@@ -146,14 +167,38 @@ def cancel_mine(db: Session, user: User, order_id: int) -> OrderOut:
     if order.status != "PAID":
         raise AppError(409, "INVALID_STATUS", "결제 완료 상태의 주문만 취소할 수 있습니다.")
 
-    qty = {i.option_id: i.quantity for i in order.items}
-    options = product_repo.lock_options(db, qty)
-    for o in options:
-        o.stock += qty[o.id]
-    product_repo.refresh_sold_out(db, {o.product_id for o in options})
+    _cancel(db, order)
+    db.commit()
 
-    order.status = "CANCELED"
-    order.canceled_at = datetime.now(KST)
+    return _to_out(order)
+
+
+def admin_list(
+    db: Session, status: str | None, keyword: str | None, page: PageParams
+) -> Page[OrderListItem]:
+    orders, total = order_repo.search_orders(db, status, keyword, page)
+    return _to_page(orders, total, page)
+
+
+def admin_get(db: Session, order_id: int) -> OrderOut:
+    order = order_repo.get_order(db, order_id)
+    if order is None:
+        raise not_found("주문")
+
+    return _to_out(order)
+
+
+def admin_change_status(db: Session, order_id: int, new_status: str) -> OrderOut:
+    order = order_repo.get_order(db, order_id, for_update=True)
+    if order is None:
+        raise not_found("주문")
+    if new_status not in ALLOWED_TRANSITIONS.get(order.status, set()):
+        raise AppError(409, "INVALID_STATUS", "바꿀 수 없는 주문 상태입니다.")
+
+    if new_status == "CANCELED":
+        _cancel(db, order)
+    else:
+        order.status = new_status
     db.commit()
 
     return _to_out(order)

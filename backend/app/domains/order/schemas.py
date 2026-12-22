@@ -67,3 +67,8 @@ class OrderListItem(CamelModel):
     first_item_name: str
     item_count: int
     thumbnail_url: str | None
+    receiver_name: str
+
+
+class StatusChange(CamelModel):
+    status: Literal["SHIPPING", "DELIVERED", "CANCELED"]

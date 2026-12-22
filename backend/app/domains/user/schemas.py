@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal
 
 from pydantic import Field, field_validator, model_validator
@@ -81,3 +82,18 @@ class ProfileOut(CamelModel):
     style_tags: list[StyleTagOut]
     preferred_colors: list[str]
     avoid_colors: list[str]
+
+
+class AdminUserListItem(CamelModel):
+    id: int
+    email: str
+    nickname: str
+    role: str
+    created_at: datetime
+    is_deleted: bool
+
+
+class AdminUserDetail(AdminUserListItem):
+    phone: str | None
+    order_count: int
+    total_spent: int
