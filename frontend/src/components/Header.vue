@@ -3,10 +3,21 @@
 import { ref, onMounted } from 'vue'
 import { RouterLink, useRouter, useRoute } from 'vue-router'
 import { http } from '@/api/http'
+import { useAuthStore } from '@/stores/auth'
 
 defineOptions({ name: 'SiteHeader' })
 
 const router = useRouter()
+const auth = useAuthStore()
+
+async function handleLogout() {
+  try {
+    await auth.logout()
+    await router.push('/')
+  } catch {
+    window.alert('로그아웃에 실패했습니다. 다시 시도해 주세요.')
+  }
+}
 const route = useRoute()
 const search = ref('')
 
@@ -79,7 +90,21 @@ function handleSearch() {
 
       <!-- 우측 사용자 메뉴 -->
       <div class="user-menu">
-        <RouterLink to="/login">
+        <template v-if="auth.isLoggedIn">
+          <span class="user-nickname">
+            {{ auth.user?.nickname }}님
+          </span>
+
+          <button
+            type="button"
+            class="logout-button"
+            @click="handleLogout"
+          >
+            로그아웃
+          </button>
+        </template>
+
+        <RouterLink v-else to="/login">
           로그인
         </RouterLink>
 
@@ -278,5 +303,24 @@ function handleSearch() {
 /* CoDI 주요 서비스 */
 .feature-link {
   font-weight: 700;
+}
+
+.user-nickname {
+  font-size: 13px;
+  font-weight: 600;
+  color: #111;
+}
+
+.logout-button {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #111;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.logout-button:hover {
+  text-decoration: underline;
 }
 </style>
