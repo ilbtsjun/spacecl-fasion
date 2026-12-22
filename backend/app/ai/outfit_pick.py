@@ -35,7 +35,7 @@ logger = logging.getLogger(__name__)
 
 PICK_COUNT = 3
 POOL_SIZE = 3
-LLM_TIMEOUT = 20.0  # 초. LLM 호출 전체 한도(CPU만 있는 PC의 1.7b로 실측 후 조정)
+LLM_TIMEOUT = 30.0  # 초. LLM 호출 전체 한도(CPU만 있는 PC의 1.7b 실측 19~22초)
 MAX_TOKENS = 250  # 번호 + 이유 한 문장 JSON. 모자라면 끊겨서 규칙으로 대체된다
 REASON_MIN, REASON_MAX = 10, 200
 NAME_MAX = 24

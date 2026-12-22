@@ -16,7 +16,7 @@
 3. LLM에는 3세트(와 규칙 문장)를 보여 주고 **베스트 1개의 번호와 이유 한 문장**만 `{"best":번호,"reason":"..."}`로 받는다.
 4. 번호(1~3)와 이유를 검사한다. 통과하면 그 세트를 `outfits[0]`(베스트)으로 올리고 이유를 LLM 문장으로 바꾼다
    (`source: "AI"`, `bestBy: "AI"`). 나머지 2세트는 점수순 그대로, 이유는 규칙 문장.
-5. LLM 미설정, 시간 초과(기본 20초), 오류, 검사 실패면 **점수 1위가 베스트**이고 이유는 전부 규칙 문장이다
+5. LLM 미설정, 시간 초과(기본 30초), 오류, 검사 실패면 **점수 1위가 베스트**이고 이유는 전부 규칙 문장이다
    (`source: "RULE"`, `bestBy: "RULE"`).
 
 세트 구성(상품 id, 합계)은 어느 경우에도 규칙이 정한 그대로다. LLM이 바꿀 수 없다.
@@ -40,7 +40,7 @@
 }
 ```
 - `price`는 **최종가**(`sale_price`가 있으면 그 값), `colors`는 재고 있는 색, `score`는 `builder.score` 값.
-- DB에서 만드는 예시는 `outfit_input.load_input(db, user_id, occasion, budget, include_outer, gender)`.
+- DB에서 만드는 예시는 `outfit_input.load_input(db, user_id, occasion, budget, include_outer, gender, exclude_ids)`.
 - **LLM에 보내지 않는 값**: 이메일, 닉네임, 연락처, 주소, 키, 몸무게, 신발 사이즈. (`ctx`에 넣어도 프롬프트에 쓰지 않는다. 시험으로 확인함)
 
 ## 출력
@@ -86,19 +86,18 @@ def recommend(db, user, body):
         raise AppError(400, "BUDGET_TOO_LOW", "이 예산으로는 코디를 만들 수 없어요. 예산을 올려 주세요.")
     ...  # items의 상품 id로 상품 조회 후 응답 구성, source는 그대로 내보낸다
 ```
-`load_input`의 후보 고르는 부분은 `outfit/service.build`와 같은 로직이라, 한곳으로 합치는 편이 좋다
-(예: `build`에서 후보 수집을 함수로 빼고 둘이 같이 쓰기).
+`load_input`과 `outfit/service.build`는 `outfit/service.collect_candidates`로 같은 후보를 고른다.
 
 ## 실측 (LLM이 실제로 몇 초 걸리는지)
 ```powershell
 python -m app.ai.outfit_input --user-id 2 --occasion WORK --budget 100000 --timeout 60
 ```
 `source`, 베스트를 고른 쪽(`bestBy`), 걸린 시간, 세트와 이유가 출력된다. 검사에 걸린 문장이 있으면 `[LLM 원문]`도 나온다.
-실측 결과에 따라 서비스 기본값은 `outfit_pick.LLM_TIMEOUT`(지금 20초)에서 바꾼다.
+실측 결과에 따라 서비스 기본값은 `outfit_pick.LLM_TIMEOUT`(지금 30초)에서 바꾼다.
 
 ## 정해야 할 것
 1. 세트끼리 **2칸 이상 다르게**(상품이 일부 겹칠 수 있음)로 충분한지, 아니면 **상품이 하나도 안 겹치게** 할지.
-2. 타임아웃(지금 20초)과 화면 처리. 코디 추천의 대기 시간은 `LLM_FIRST_TOKEN_TIMEOUT`(챗봇용 10초)이 아니라 `pick_outfits(timeout=...)` 값이 첫 토큰 대기에도 적용된다. CPU 로컬 모델은 수십 초가 걸릴 수 있어서, 먼저 규칙 결과를 보여 주고
+2. 타임아웃(지금 30초)과 화면 처리. 코디 추천의 대기 시간은 `LLM_FIRST_TOKEN_TIMEOUT`(챗봇용 10초)이 아니라 `pick_outfits(timeout=...)` 값이 첫 토큰 대기에도 적용된다. CPU 로컬 모델은 수십 초가 걸릴 수 있어서, 먼저 규칙 결과를 보여 주고
    베스트 이유만 나중에 채우는 방식도 가능하다.
 3. 화면 구성: 베스트 코디(AI 이유)와 나머지 2개(규칙 문장)를 어떻게 나눠 보여 줄지. 응답에 `source`, `bestBy`, 점수를 내보낼지.
 4. 발표 설명: 3세트는 점수 규칙이 정하고, AI(LLM)는 그중 베스트를 고르고 사용자 정보에 맞춘 이유를 쓴다.
