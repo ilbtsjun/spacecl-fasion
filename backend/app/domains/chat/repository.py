@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.pagination import PageParams, paginate
@@ -105,3 +105,12 @@ def search_sessions(
         stmt = stmt.where(ChatSession.last_message_at <= until)
     stmt = stmt.order_by(ChatSession.last_message_at.desc(), ChatSession.id.desc())
     return paginate(db, stmt, page)
+
+
+def fail_rate(db: Session, since: datetime) -> float | None:
+    stmt = select(func.avg(case((ChatMessage.is_failed, 1), else_=0))).where(
+        ChatMessage.role == "ASSISTANT",
+        ChatMessage.created_at >= since,
+    )
+    rate = db.scalar(stmt)
+    return None if rate is None else round(float(rate), 3)
