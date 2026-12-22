@@ -143,25 +143,6 @@ ITEM_KO: dict[str, str] = {
     "Sunglasses": "선글라스",
 }
 
-COLOR_KO: dict[str, str] = {
-    "BLACK": "블랙",
-    "WHITE": "화이트",
-    "GRAY": "그레이",
-    "NAVY": "네이비",
-    "BLUE": "블루",
-    "SKYBLUE": "스카이블루",
-    "BEIGE": "베이지",
-    "BROWN": "브라운",
-    "KHAKI": "카키",
-    "GREEN": "그린",
-    "RED": "레드",
-    "PINK": "핑크",
-    "YELLOW": "옐로",
-    "PURPLE": "퍼플",
-    "ORANGE": "오렌지",
-    "IVORY": "아이보리",
-}
-
 FIT_KO: dict[str, str] = {
     "Slim Fit": "슬림핏",
     "Regular Fit": "레귤러핏",

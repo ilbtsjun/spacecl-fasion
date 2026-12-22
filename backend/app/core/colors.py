@@ -5,6 +5,27 @@ STANDARD_COLORS = {
     "KHAKI", "GREEN", "RED", "PINK", "YELLOW", "PURPLE", "ORANGE", "IVORY",
 }
 
+# 화면과 상품명에 쓰는 한글 색 이름. 상품 시드(scripts/catalog.py)와 AI 추천 이유가 같이 쓴다.
+COLOR_KO: dict[str, str] = {
+    "BLACK": "블랙",
+    "WHITE": "화이트",
+    "GRAY": "그레이",
+    "NAVY": "네이비",
+    "BLUE": "블루",
+    "SKYBLUE": "스카이블루",
+    "BEIGE": "베이지",
+    "BROWN": "브라운",
+    "KHAKI": "카키",
+    "GREEN": "그린",
+    "RED": "레드",
+    "PINK": "핑크",
+    "YELLOW": "옐로",
+    "PURPLE": "퍼플",
+    "ORANGE": "오렌지",
+    "IVORY": "아이보리",
+}
+assert set(COLOR_KO) == STANDARD_COLORS
+
 # 키는 소문자·공백 제거 형태
 COLOR_ALIASES: dict[str, str] = {
     # BLACK

@@ -10,11 +10,11 @@ from pathlib import Path
 
 from PIL import Image
 
+from app.core.colors import COLOR_KO
 from app.domains.product.service import SIZE_ORDER
 from scripts.catalog import (
     ARTICLE_TAGS,
     CATEGORY_TREE,
-    COLOR_KO,
     COLOR_MAP,
     FABRIC_KO,
     FIT_KO,

@@ -73,7 +73,9 @@ class _ThinkFilter:
         return out
 
 
-async def _raw_stream(messages: list[dict], temperature: float, max_tokens: int) -> AsyncIterator[str]:
+async def _raw_stream(
+    messages: list[dict], temperature: float, max_tokens: int, read_timeout: float
+) -> AsyncIterator[str]:
     settings = get_settings()
     url = settings.LLM_BASE_URL.rstrip("/") + "/chat/completions"
     payload = {
@@ -84,8 +86,8 @@ async def _raw_stream(messages: list[dict], temperature: float, max_tokens: int)
         "max_tokens": max_tokens,
         "reasoning_effort": "none",
     }
-    # LLM_TIMEOUT은 청크 사이 대기 한도다. 전체 길이는 max_tokens로 제한한다.
-    timeout = httpx.Timeout(settings.LLM_TIMEOUT, connect=5.0)
+    # read_timeout은 청크 사이 대기 한도다(첫 토큰 대기 포함). 전체 길이는 max_tokens로 제한한다.
+    timeout = httpx.Timeout(read_timeout, connect=5.0)
     async with httpx.AsyncClient(timeout=timeout) as client:
         async with client.stream("POST", url, json=payload) as response:
             if response.status_code != 200:
@@ -110,18 +112,27 @@ async def _raw_stream(messages: list[dict], temperature: float, max_tokens: int)
 
 
 async def stream_chat(
-    messages: list[dict], *, temperature: float = 0.2, max_tokens: int = 512
+    messages: list[dict],
+    *,
+    temperature: float = 0.2,
+    max_tokens: int = 512,
+    first_token_timeout: float | None = None,
 ) -> AsyncIterator[str]:
-    """답변 토큰을 하나씩 돌려준다. 실패하면 LLMUnavailable."""
+    """답변 토큰을 하나씩 돌려준다. 실패하면 LLMUnavailable.
+
+    first_token_timeout: 첫 토큰 대기 한도(초). 없으면 설정의 LLM_FIRST_TOKEN_TIMEOUT(챗봇용).
+    답이 오래 걸려도 되는 호출(코디 추천)은 자기 한도를 넘긴다.
+    """
     if not is_configured():
         raise LLMUnavailable("LLM_BASE_URL 또는 LLM_MODEL이 설정되지 않았습니다.")
 
     settings = get_settings()
-    raw = _raw_stream(messages, temperature, max_tokens)
+    first_timeout = settings.LLM_FIRST_TOKEN_TIMEOUT if first_token_timeout is None else first_token_timeout
+    raw = _raw_stream(messages, temperature, max_tokens, max(settings.LLM_TIMEOUT, first_timeout))
     think = _ThinkFilter()
     try:
         try:
-            first = await asyncio.wait_for(raw.__anext__(), timeout=settings.LLM_FIRST_TOKEN_TIMEOUT)
+            first = await asyncio.wait_for(raw.__anext__(), timeout=first_timeout)
         except StopAsyncIteration:
             raise LLMUnavailable("LLM이 빈 응답을 보냈습니다.") from None
         except asyncio.TimeoutError:
