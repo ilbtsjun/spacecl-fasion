@@ -17,6 +17,8 @@ from app.domains.admin.router import router as admin_router
 from app.domains.auth.router import router as auth_router
 from app.domains.cart.router import router as cart_router
 from app.domains.chat.router import router as chat_router
+from app.domains.faq.admin_router import router as admin_faq_router
+from app.domains.faq.router import router as faq_router
 from app.domains.order.admin_router import router as admin_order_router
 from app.domains.order.router import router as order_router
 from app.domains.outfit.router import router as outfit_router
@@ -50,10 +52,12 @@ def create_app() -> FastAPI:
     app.include_router(outfit_router)
     app.include_router(cart_router)
     app.include_router(order_router)
+    app.include_router(faq_router)
     app.include_router(chat_router)
     app.include_router(admin_router)
     app.include_router(admin_order_router)
     app.include_router(admin_user_router)
+    app.include_router(admin_faq_router)
 
     # 시드·업로드 이미지. 폴더가 아직 없어도 서버가 뜨게 check_dir=False.
     app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR, check_dir=False), name="uploads")

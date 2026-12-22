@@ -4,6 +4,7 @@ from sqlalchemy import case, exists, func, or_, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.pagination import PageParams, paginate
+from app.domains.order.models import Order, OrderItem
 from app.domains.product.models import (
     Category,
     Product,
@@ -12,6 +13,15 @@ from app.domains.product.models import (
     StyleTag,
 )
 from app.domains.product.schemas import ProductSearchParams
+
+# shortcut: 상품마다 order_items를 훑는다, 주문이 수만 건이 되면 product_id 인덱스를 추가한다.
+_SOLD = (
+    select(func.coalesce(func.sum(OrderItem.quantity), 0))
+    .join(Order, OrderItem.order_id == Order.id)
+    .where(OrderItem.product_id == Product.id, Order.status != "CANCELED")
+    .correlate(Product)
+    .scalar_subquery()
+)
 
 
 def search_products(
@@ -64,8 +74,9 @@ def search_products(
         stmt = stmt.order_by(price_expr.asc(), Product.id.desc())
     elif params.sort == "price_desc":
         stmt = stmt.order_by(price_expr.desc(), Product.id.desc())
+    elif params.sort == "popular":
+        stmt = stmt.order_by(_SOLD.desc(), Product.created_at.desc(), Product.id.desc())
     else:
-        # new, popular. TODO(6단계): popular는 판매량 서브쿼리 outerjoin
         stmt = stmt.order_by(Product.created_at.desc(), Product.id.desc())
 
     return paginate(db, stmt, page)
@@ -87,8 +98,8 @@ def get_product(db: Session, product_id: int, include_hidden: bool = False) -> P
 
 
 def popular_products(db: Session, limit: int) -> list[Product]:
-    # TODO(6단계): 판매량 순으로 교체. 주문 데이터가 생기기 전까지는 최신순
     stmt = select(Product).where(Product.status == "ON_SALE").order_by(
+        _SOLD.desc(),
         Product.created_at.desc(),
         Product.id.desc(),
     ).limit(limit)
@@ -145,6 +156,62 @@ def candidates_for_slot(
         stmt.where(exists(in_stock))
         .options(selectinload(Product.style_tags), selectinload(Product.options))
         .order_by(Product.id)
+    )
+
+    return list(db.scalars(stmt))
+
+
+def products_for_you(
+    db: Session,
+    tag_ids: Collection[int],
+    good_colors: Collection[str],
+    avoid_colors: Collection[str],
+    genders: Collection[str] | None,
+    limit: int,
+) -> list[Product]:
+    def has_option(color_filter):
+        return exists(
+            select(ProductOption.id).where(
+                ProductOption.product_id == Product.id,
+                ProductOption.stock > 0,
+                color_filter,
+            )
+        )
+
+    tag_count = (
+        select(func.count())
+        .where(
+            ProductStyleTag.product_id == Product.id,
+            ProductStyleTag.style_tag_id.in_(tag_ids),
+        )
+        .correlate(Product)
+        .scalar_subquery()
+    )
+    has_good_color = has_option(ProductOption.color.in_(good_colors))
+    score = tag_count * 2 + case((has_good_color, 1), else_=0)
+    rank = func.row_number().over(
+        partition_by=Category.slot,
+        order_by=(score.desc(), Product.created_at.desc(), Product.id.desc()),
+    )
+
+    ranked = (
+        select(Product.id, score.label("score"), rank.label("rank"))
+        .join(Category, Product.category_id == Category.id)
+        .where(
+            Product.status == "ON_SALE",
+            tag_count > 0,
+            has_option(ProductOption.color.not_in(avoid_colors)),
+        )
+    )
+    if genders:
+        ranked = ranked.where(Product.gender.in_(genders))
+    ranked = ranked.subquery()
+
+    stmt = (
+        select(Product)
+        .join(ranked, ranked.c.id == Product.id)
+        .order_by(ranked.c.rank, ranked.c.score.desc(), Product.id.desc())
+        .limit(limit)
     )
 
     return list(db.scalars(stmt))
