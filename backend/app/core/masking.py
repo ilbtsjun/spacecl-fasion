@@ -1,3 +1,9 @@
+import re
+
+EMAIL_RE = re.compile(r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
+PHONE_RE = re.compile(r"(?<!\d)01[016789][-. ]?\d{3,4}[-. ]?\d{4}(?!\d)")
+
+
 def mask_email(email: str) -> str:
     local, sep, domain = email.partition("@")
     if not sep:
@@ -16,3 +22,8 @@ def mask_phone(phone: str | None) -> str | None:
         return phone
 
     return f"{digits[:3]}-****-{digits[-4:]}"
+
+
+def mask_text(text: str) -> str:
+    text = EMAIL_RE.sub(lambda m: mask_email(m[0]), text)
+    return PHONE_RE.sub(lambda m: mask_phone(re.sub(r"\D", "", m[0])), text)

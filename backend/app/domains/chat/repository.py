@@ -3,8 +3,9 @@
 from datetime import datetime
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
+from app.core.pagination import PageParams, paginate
 from app.domains.chat.models import ChatMessage, ChatMessageProduct, ChatSession
 
 
@@ -79,3 +80,28 @@ def product_ids_by_message(db: Session, message_ids: list[int]) -> dict[int, lis
     for link in db.scalars(stmt):
         result.setdefault(link.message_id, []).append(link.product_id)
     return result
+
+
+def search_sessions(
+    db: Session,
+    failed_only: bool,
+    user_id: int | None,
+    since: datetime | None,
+    until: datetime | None,
+    page: PageParams,
+) -> tuple[list[ChatSession], int]:
+    stmt = (
+        select(ChatSession)
+        .options(selectinload(ChatSession.messages))
+        .where(ChatSession.last_message_at.is_not(None))
+    )
+    if failed_only:
+        stmt = stmt.where(ChatSession.messages.any(ChatMessage.is_failed))
+    if user_id is not None:
+        stmt = stmt.where(ChatSession.user_id == user_id)
+    if since is not None:
+        stmt = stmt.where(ChatSession.last_message_at >= since)
+    if until is not None:
+        stmt = stmt.where(ChatSession.last_message_at <= until)
+    stmt = stmt.order_by(ChatSession.last_message_at.desc(), ChatSession.id.desc())
+    return paginate(db, stmt, page)
