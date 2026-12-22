@@ -1,6 +1,7 @@
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import AppError, not_found
+from app.core.options import PERSONAL_COLOR_COLORS
 from app.core.pagination import Page, PageParams
 from app.domains.product import repository as repo
 from app.domains.product.models import Product, ProductOption
@@ -15,7 +16,8 @@ from app.domains.product.schemas import (
     ProductSearchParams,
     StyleTagOut,
 )
-from app.domains.user.models import User
+from app.domains.user import repository as user_repo
+from app.domains.user.models import User, UserProfile
 
 
 SIZE_ORDER = ["XS", "S", "M", "L", "XL", "XXL"]
@@ -34,6 +36,20 @@ def out_of_stock(option: ProductOption) -> AppError:
         409,
         "OUT_OF_STOCK",
         f"{option.product.name} {option.color}/{option.size}는 {option.stock}개 남았습니다.",
+    )
+
+
+def genders_for(gender: str | None) -> tuple[str, ...] | None:
+    if gender == "M":
+        return ("M", "U")
+    if gender == "F":
+        return ("F", "U")
+    return None
+
+
+def good_colors(profile: UserProfile) -> set[str]:
+    return PERSONAL_COLOR_COLORS.get(profile.personal_color, set()) | set(
+        profile.preferred_colors
     )
 
 
@@ -110,6 +126,22 @@ def get_detail(db: Session, user: User | None, product_id: int) -> ProductDetail
 def popular(db: Session, user: User | None, limit: int) -> list[ProductListItem]:
     items = repo.popular_products(db, limit)
     return [to_list_item(p) for p in items]
+
+
+def for_you(db: Session, user: User | None, limit: int) -> list[ProductListItem]:
+    profile = user_repo.get_profile(db, user.id) if user else None
+    if profile is None:
+        return []
+
+    products = repo.products_for_you(
+        db,
+        tag_ids=[t.id for t in profile.style_tags],
+        good_colors=good_colors(profile),
+        avoid_colors=profile.avoid_colors,
+        genders=genders_for(profile.gender),
+        limit=limit,
+    )
+    return [to_list_item(p) for p in products]
 
 
 def category_tree(db: Session) -> list[CategoryOut]:

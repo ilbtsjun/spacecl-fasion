@@ -29,7 +29,7 @@ def list_products(
     return service.list_products(db, user, params, page)
 
 
-# /products/{product_id}보다 먼저 선언해야 popular가 product_id로 해석되지 않는다.
+# /products/{product_id}보다 먼저 선언해야 popular, for-you가 product_id로 해석되지 않는다.
 @router.get("/products/popular", response_model=list[ProductListItem])
 def popular_products(
     user: OptionalUser,
@@ -37,6 +37,15 @@ def popular_products(
     limit: int = Query(8, ge=1, le=20),
 ):
     return service.popular(db, user, limit)
+
+
+@router.get("/products/for-you", response_model=list[ProductListItem])
+def products_for_you(
+    user: OptionalUser,
+    db: DbSession,
+    limit: int = Query(8, ge=1, le=20),
+):
+    return service.for_you(db, user, limit)
 
 
 @router.get("/products/{product_id}", response_model=ProductDetail)
