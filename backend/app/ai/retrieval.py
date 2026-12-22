@@ -187,10 +187,17 @@ def _query_terms(query: str) -> set[str]:
     return terms
 
 
-def _faq_score(terms: set[str], faq: dict) -> int:
-    """질문 +3, 키워드 +3, 답변 +1. (category는 ORDER/RETURN 같은 영어 코드라 점수에 쓰지 않는다.)"""
+def _faq_score(terms: set[str], faq: dict, query: str = "") -> int:
+    """질문 +3, 키워드 +3, 답변 +1. (category는 ORDER/RETURN 같은 영어 코드라 점수에 쓰지 않는다.)
+
+    띄어쓰기 없이 쓴 질문("반품하고싶어요")도 찾도록, FAQ 키워드가 질문 안에 들어 있으면 +3을 더한다.
+    """
     keywords = " ".join(faq.get("keywords") or [])
     score = 0
+    compact = query.replace(" ", "")
+    for kw in faq.get("keywords") or []:
+        if len(kw) >= 2 and kw in compact:
+            score += 3
     for term in terms:
         if term in (faq["question"] or ""):
             score += 3
@@ -207,7 +214,7 @@ def search_faqs(db: Session, query: str, limit: int = 3) -> list[dict]:
     반환 예: [{"question": "...", "answer": "..."}]. 관련 FAQ가 없으면 빈 목록.
     """
     terms = _query_terms(query)
-    if not terms:
+    if not terms and not query.strip():
         return []
     try:
         rows = db.execute(
@@ -218,7 +225,7 @@ def search_faqs(db: Session, query: str, limit: int = 3) -> list[dict]:
         logger.warning("FAQ 조회 실패: faqs 테이블이 없거나 컬럼이 다릅니다.", exc_info=True)
         return []
 
-    scored = [(_faq_score(terms, dict(row)), dict(row)) for row in rows]
+    scored = [(_faq_score(terms, dict(row), query), dict(row)) for row in rows]
     scored = [item for item in scored if item[0] >= 2]
     scored.sort(key=lambda item: -item[0])
     return [{"question": f["question"], "answer": f["answer"]} for _, f in scored[:limit]]
