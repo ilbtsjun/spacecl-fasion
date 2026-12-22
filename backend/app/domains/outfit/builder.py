@@ -1,9 +1,9 @@
 import itertools
 from dataclasses import dataclass
 
-from app.core.options import OCCASION_TAGS, PERSONAL_COLOR_COLORS, SLOT_RATIO
+from app.core.options import OCCASION_TAGS, SLOT_RATIO
 from app.domains.product.models import Product
-from app.domains.product.service import final_price
+from app.domains.product.service import final_price, good_colors
 from app.domains.user.models import UserProfile
 
 
@@ -24,13 +24,10 @@ def make_context(occasion: str, profile: UserProfile | None) -> ScoreContext:
     if profile is None:
         return ScoreContext(occasion_tags, frozenset(), frozenset(), frozenset())
 
-    good_colors = PERSONAL_COLOR_COLORS.get(profile.personal_color, set()) | set(
-        profile.preferred_colors
-    )
     return ScoreContext(
         occasion_tags=occasion_tags,
         style_tags=frozenset(t.name for t in profile.style_tags),
-        good_colors=frozenset(good_colors),
+        good_colors=frozenset(good_colors(profile)),
         avoid_colors=frozenset(profile.avoid_colors),
     )
 

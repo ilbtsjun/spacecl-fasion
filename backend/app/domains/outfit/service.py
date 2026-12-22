@@ -26,17 +26,9 @@ from app.domains.outfit.schemas import (
 )
 from app.domains.product import repository as product_repo
 from app.domains.product.schemas import ProductListItem
-from app.domains.product.service import final_price, to_list_item
+from app.domains.product.service import final_price, genders_for, to_list_item
 from app.domains.user import repository as user_repo
 from app.domains.user.models import User
-
-
-def _genders(gender: str | None) -> tuple[str, ...] | None:
-    if gender == "M":
-        return ("M", "U")
-    if gender == "F":
-        return ("F", "U")
-    return None
 
 
 def _prepare(
@@ -46,7 +38,7 @@ def _prepare(
     ctx = builder.make_context(body.occasion, profile)
     # 요청에 성별이 있으면 프로필보다 우선한다.
     gender = body.gender or (profile.gender if profile else None)
-    return ctx, _genders(gender)
+    return ctx, genders_for(gender)
 
 
 def _get_owned(db: Session, user: User, outfit_id: int) -> Outfit:

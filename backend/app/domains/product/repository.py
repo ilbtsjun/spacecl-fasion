@@ -161,6 +161,62 @@ def candidates_for_slot(
     return list(db.scalars(stmt))
 
 
+def products_for_you(
+    db: Session,
+    tag_ids: Collection[int],
+    good_colors: Collection[str],
+    avoid_colors: Collection[str],
+    genders: Collection[str] | None,
+    limit: int,
+) -> list[Product]:
+    def has_option(color_filter):
+        return exists(
+            select(ProductOption.id).where(
+                ProductOption.product_id == Product.id,
+                ProductOption.stock > 0,
+                color_filter,
+            )
+        )
+
+    tag_count = (
+        select(func.count())
+        .where(
+            ProductStyleTag.product_id == Product.id,
+            ProductStyleTag.style_tag_id.in_(tag_ids),
+        )
+        .correlate(Product)
+        .scalar_subquery()
+    )
+    has_good_color = has_option(ProductOption.color.in_(good_colors))
+    score = tag_count * 2 + case((has_good_color, 1), else_=0)
+    rank = func.row_number().over(
+        partition_by=Category.slot,
+        order_by=(score.desc(), Product.created_at.desc(), Product.id.desc()),
+    )
+
+    ranked = (
+        select(Product.id, score.label("score"), rank.label("rank"))
+        .join(Category, Product.category_id == Category.id)
+        .where(
+            Product.status == "ON_SALE",
+            tag_count > 0,
+            has_option(ProductOption.color.not_in(avoid_colors)),
+        )
+    )
+    if genders:
+        ranked = ranked.where(Product.gender.in_(genders))
+    ranked = ranked.subquery()
+
+    stmt = (
+        select(Product)
+        .join(ranked, ranked.c.id == Product.id)
+        .order_by(ranked.c.rank, ranked.c.score.desc(), Product.id.desc())
+        .limit(limit)
+    )
+
+    return list(db.scalars(stmt))
+
+
 def get_products(db: Session, ids: Collection[int]) -> list[Product]:
     # HIDDEN도 돌려준다, 거를지는 서비스가 정한다.
     if not ids:
