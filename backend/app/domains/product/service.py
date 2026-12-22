@@ -4,7 +4,7 @@ from app.core.exceptions import AppError, not_found
 from app.core.options import PERSONAL_COLOR_COLORS
 from app.core.pagination import Page, PageParams
 from app.domains.product import repository as repo
-from app.domains.product.models import Product, ProductOption
+from app.domains.product.models import Category, Product, ProductOption
 from app.domains.product.schemas import (
     AdminProductItem,
     CategoryBrief,
@@ -13,6 +13,7 @@ from app.domains.product.schemas import (
     OptionOut,
     ProductDetail,
     ProductImageOut,
+    ProductIn,
     ProductListItem,
     ProductSearchParams,
     ProductStatus,
@@ -186,3 +187,43 @@ def admin_list(
         for p in products
     ]
     return Page(items=items, total=total, page=page.page, page_size=page.page_size)
+
+
+def _check_refs(db: Session, body: ProductIn) -> None:
+    category = db.get(Category, body.category_id)
+    if category is None or category.parent_id is None:
+        raise AppError(400, "INVALID_CATEGORY", "사용할 수 없는 카테고리입니다.")
+    if len(body.style_tag_ids) != repo.count_style_tags(db, body.style_tag_ids):
+        raise AppError(400, "INVALID_STYLE_TAG", "사용할 수 없는 스타일 태그가 섞여 있습니다.")
+
+
+def admin_create(db: Session, body: ProductIn) -> ProductDetail:
+    _check_refs(db, body)
+    product = Product(**body.model_dump(exclude={"style_tag_ids"}), status="SOLD_OUT")
+    db.add(product)
+    db.flush()
+    repo.replace_style_tags(db, product.id, body.style_tag_ids)
+    db.commit()
+    db.expire(product)
+    return get_detail(db, None, product.id, include_hidden=True)
+
+
+def admin_update(db: Session, product_id: int, body: ProductIn) -> ProductDetail:
+    product = repo.get_product(db, product_id, include_hidden=True)
+    if product is None:
+        raise not_found("상품")
+    _check_refs(db, body)
+    for key, value in body.model_dump(exclude={"style_tag_ids"}).items():
+        setattr(product, key, value)
+    repo.replace_style_tags(db, product.id, body.style_tag_ids)
+    db.commit()
+    db.expire(product)
+    return get_detail(db, None, product.id, include_hidden=True)
+
+
+def admin_hide(db: Session, product_id: int) -> None:
+    product = repo.get_product(db, product_id, include_hidden=True)
+    if product is None:
+        raise not_found("상품")
+    product.status = "HIDDEN"
+    db.commit()

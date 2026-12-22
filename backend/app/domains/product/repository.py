@@ -1,6 +1,6 @@
 from collections.abc import Collection
 
-from sqlalchemy import case, exists, func, or_, select, update
+from sqlalchemy import case, delete, exists, func, or_, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.pagination import PageParams, paginate
@@ -320,3 +320,13 @@ def admin_search(
         stmt = stmt.where(Product.status == status)
 
     return paginate(db, stmt.order_by(Product.id.desc()), page)
+
+
+def count_style_tags(db: Session, ids: list[int]) -> int:
+    stmt = select(func.count()).select_from(StyleTag).where(StyleTag.id.in_(ids))
+    return db.scalar(stmt)
+
+
+def replace_style_tags(db: Session, product_id: int, tag_ids: list[int]) -> None:
+    db.execute(delete(ProductStyleTag).where(ProductStyleTag.product_id == product_id))
+    db.add_all([ProductStyleTag(product_id=product_id, style_tag_id=t) for t in tag_ids])
