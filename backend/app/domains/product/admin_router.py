@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, UploadFile
 
 from app.core.deps import DbSession, get_admin_user
 from app.core.pagination import Page, PageParams, page_params
@@ -11,6 +11,7 @@ from app.domains.product.schemas import (
     OptionOut,
     OptionUpdate,
     ProductDetail,
+    ProductImageOut,
     ProductIn,
     ProductStatus,
 )
@@ -62,6 +63,11 @@ def hide_product(product_id: int, db: DbSession):
 @router.post("/{product_id}/options", response_model=OptionOut, status_code=201)
 def add_option(product_id: int, body: OptionIn, db: DbSession):
     return service.admin_add_option(db, product_id, body)
+
+
+@router.post("/{product_id}/images", response_model=ProductImageOut, status_code=201)
+def upload_image(product_id: int, file: UploadFile, db: DbSession):
+    return service.admin_add_image(db, product_id, file)
 
 
 @option_router.patch("/{option_id}", response_model=OptionOut)

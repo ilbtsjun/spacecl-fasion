@@ -4,6 +4,8 @@
 운영: uvicorn app.main:app --proxy-headers --forwarded-allow-ips="*"
 """
 
+import mimetypes
+
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -31,6 +33,8 @@ from app.domains.user.router import router as user_router
 
 def create_app() -> FastAPI:
     settings = get_settings()
+
+    mimetypes.add_type("image/webp", ".webp")
 
     # 문서 주소도 /api 아래에 두어 Nginx 설정을 단순하게 한다.
     app = FastAPI(title="CoDI API", docs_url="/api/docs", openapi_url="/api/openapi.json")
