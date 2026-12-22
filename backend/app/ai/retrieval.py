@@ -1,7 +1,7 @@
 """챗봇이 답변 근거로 쓰는 데이터 조회(상품은 product 도메인의 ORM 모델, FAQ는 읽기 전용 SQL). 담당: AI.
 
 챗봇은 여기서 돌려준 상품과 FAQ만 답변 근거로 쓴다(LLM이 상품을 지어내지 못하게).
-faqs 테이블이 아직 없으면 경고 로그만 남기고 빈 결과를 돌려준다.
+faqs 조회가 실패하면 경고 로그만 남기고 빈 결과를 돌려준다.
 """
 
 import logging
@@ -168,26 +168,34 @@ def get_product_cards(db: Session, product_ids: list[int]) -> dict[int, dict]:
 
 _PARTICLES = "은는이가을를도에의로요"
 _STOP = ("어떻게", "얼마", "언제", "알려", "주세요", "가능", "되나요", "있나요", "있어요", "궁금")
+# 말버릇처럼 어느 문장에나 들어가는 낱말(통째로 같을 때만 제외). 점수가 엉뚱한 FAQ로 쏠리는 것을 막는다.
+_STOP_EXACT = {"싶어", "싶어요", "싶은데", "싶습니다", "하고", "가고", "해요", "할게요", "있어", "없어요", "되요", "돼요"}
+_VERB_TAILS = ("하고", "하려고", "할래요", "해주세요")  # "반품하고" -> "반품"
 
 
 def _query_terms(query: str) -> set[str]:
     terms: set[str] = set()
     for token in re.findall(r"[가-힣A-Za-z0-9]{2,}", query):
-        if any(stop in token for stop in _STOP):
+        if token in _STOP_EXACT or any(stop in token for stop in _STOP):
             continue
         terms.add(token)
+        for tail in _VERB_TAILS:
+            if token.endswith(tail) and len(token) - len(tail) >= 2:
+                terms.add(token[: -len(tail)])
         if len(token) >= 3 and token[-1] in _PARTICLES:
             terms.add(token[:-1])  # "교환은" -> "교환"
     return terms
 
 
 def _faq_score(terms: set[str], faq: dict) -> int:
+    """질문 +3, 키워드 +3, 답변 +1. (category는 ORDER/RETURN 같은 영어 코드라 점수에 쓰지 않는다.)"""
+    keywords = " ".join(faq.get("keywords") or [])
     score = 0
     for term in terms:
         if term in (faq["question"] or ""):
             score += 3
-        if term in (faq["category"] or ""):
-            score += 2
+        if term in keywords:
+            score += 3
         if term in (faq["answer"] or ""):
             score += 1
     return score
@@ -203,11 +211,11 @@ def search_faqs(db: Session, query: str, limit: int = 3) -> list[dict]:
         return []
     try:
         rows = db.execute(
-            text("SELECT category, question, answer FROM faqs ORDER BY sort_order, id")
+            text("SELECT question, answer, keywords FROM faqs WHERE is_active = true ORDER BY id")
         ).mappings().all()
     except (ProgrammingError, OperationalError):
         db.rollback()  # PostgreSQL은 실패한 쿼리 뒤에 롤백해야 같은 세션을 계속 쓸 수 있다.
-        logger.warning("FAQ 조회 실패: faqs 테이블이 아직 없는 것 같습니다.", exc_info=True)
+        logger.warning("FAQ 조회 실패: faqs 테이블이 없거나 컬럼이 다릅니다.", exc_info=True)
         return []
 
     scored = [(_faq_score(terms, dict(row)), dict(row)) for row in rows]

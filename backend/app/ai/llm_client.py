@@ -82,6 +82,7 @@ async def _raw_stream(messages: list[dict], temperature: float, max_tokens: int)
         "stream": True,
         "temperature": temperature,
         "max_tokens": max_tokens,
+        "reasoning_effort": "none",
     }
     # LLM_TIMEOUT은 청크 사이 대기 한도다. 전체 길이는 max_tokens로 제한한다.
     timeout = httpx.Timeout(settings.LLM_TIMEOUT, connect=5.0)
