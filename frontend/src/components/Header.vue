@@ -1,0 +1,253 @@
+
+<script setup lang="ts">
+import { ref } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
+
+defineOptions({ name: 'SiteHeader' })
+
+const router = useRouter()
+const search = ref('')
+
+// 상품 카테고리
+const categories = [
+  { name: '전체', value: '' },
+  { name: '상의', value: 'top' },
+  { name: '하의', value: 'bottom' },
+  { name: '아우터', value: 'outer' },
+  { name: '신발', value: 'shoes' },
+]
+
+// 상품 검색
+function handleSearch() {
+  const keyword = search.value.trim()
+
+  if (!keyword) return
+
+  router.push({
+    path: '/products',
+    query: { keyword },
+  })
+}
+</script>
+
+<template>
+  <header class="site-header">
+
+    <!-- 상단 헤더 -->
+    <div class="header-top container">
+
+      <!-- 로고 -->
+      <RouterLink to="/" class="logo">
+        CoDI
+      </RouterLink>
+
+      <!-- 검색창 -->
+      <form
+        class="search-box"
+        @submit.prevent="handleSearch"
+      >
+        <input
+          v-model="search"
+          type="search"
+          placeholder="상품을 검색해 주세요"
+          aria-label="상품 검색"
+        />
+
+        <button type="submit" aria-label="검색">
+          <span class="search-icon"></span>
+        </button>
+      </form>
+
+      <!-- 우측 사용자 메뉴 -->
+      <div class="user-menu">
+        <RouterLink to="/login">
+          로그인
+        </RouterLink>
+
+        <RouterLink to="/mypage">
+          마이페이지
+        </RouterLink>
+
+        <RouterLink to="/cart">
+          장바구니
+        </RouterLink>
+      </div>
+
+    </div>
+
+    <!-- 하단 메뉴 -->
+    <nav class="navigation" aria-label="주요 메뉴">
+
+      <div class="nav-inner container">
+
+        <!-- 상품 카테고리 -->
+        <RouterLink
+          v-for="category in categories"
+          :key="category.name"
+          :to="{
+            path: '/products',
+            query: category.value
+              ? { category: category.value }
+              : {},
+          }"
+          class="nav-link"
+        >
+          {{ category.name }}
+        </RouterLink>
+
+        <div class="nav-divider"></div>
+
+        <!-- CoDI 주요 기능 -->
+        <RouterLink
+          to="/ai-styling"
+          class="nav-link feature-link"
+        >
+          AI 코디 추천
+        </RouterLink>
+
+        <RouterLink
+          to="/budget-styling"
+          class="nav-link feature-link"
+        >
+          예산 코디
+        </RouterLink>
+
+      </div>
+    </nav>
+
+  </header>
+</template>
+
+<style scoped>
+/* 전체 헤더 */
+.site-header {
+  background: #fff;
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* 상단 레이아웃 */
+.header-top {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 420px) 1fr;
+  align-items: center;
+  gap: 32px;
+  min-height: 100px;
+}
+
+/* 로고 */
+.logo {
+  font-size: 40px;
+  font-weight: 900;
+  letter-spacing: -3px;
+  width: fit-content;
+}
+
+/* 검색창 */
+.search-box {
+  display: flex;
+  align-items: center;
+  height: 46px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--color-light);
+  overflow: hidden;
+}
+
+.search-box input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 16px;
+  background: transparent;
+  border: none;
+  outline: none;
+}
+
+.search-box:focus-within {
+  border-color: var(--color-primary);
+}
+
+.search-box button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 48px;
+  height: 100%;
+  border: none;
+  background: transparent;
+}
+
+/* 돋보기 아이콘 */
+.search-icon {
+  position: relative;
+  display: block;
+  width: 15px;
+  height: 15px;
+  border: 1.7px solid #111;
+  border-radius: 50%;
+}
+
+.search-icon::after {
+  content: '';
+  position: absolute;
+  width: 7px;
+  height: 1.7px;
+  background: #111;
+  right: -5px;
+  bottom: -3px;
+  transform: rotate(45deg);
+}
+
+/* 사용자 메뉴 */
+.user-menu {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 20px;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.user-menu a:hover {
+  text-decoration: underline;
+}
+
+/* 하단 내비게이션 */
+.navigation {
+  border-top: 1px solid var(--color-border);
+}
+
+.nav-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 40px;
+  min-height: 64px;
+}
+
+.nav-link {
+  display: flex;
+  align-items: center;
+  min-height: 64px;
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.nav-link:hover,
+.nav-link.router-link-exact-active {
+  box-shadow: inset 0 -2px #111;
+}
+
+.nav-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--color-border);
+}
+
+/* CoDI 주요 서비스 */
+.feature-link {
+  font-weight: 700;
+}
+</style>
