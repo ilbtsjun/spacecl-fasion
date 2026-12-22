@@ -12,7 +12,7 @@ from app.domains.product.models import (
     ProductStyleTag,
     StyleTag,
 )
-from app.domains.product.schemas import ProductSearchParams
+from app.domains.product.schemas import ProductSearchParams, ProductStatus
 
 # shortcut: 상품마다 order_items를 훑는다, 주문이 수만 건이 되면 product_id 인덱스를 추가한다.
 _SOLD = (
@@ -285,3 +285,38 @@ def low_stock_options(db: Session, max_stock: int, limit: int) -> list[ProductOp
         .limit(limit)
     )
     return list(db.scalars(stmt))
+
+
+def admin_search(
+    db: Session,
+    keyword: str | None,
+    category_id: int | None,
+    status: ProductStatus | None,
+    page: PageParams,
+) -> tuple[list[Product], int]:
+    stmt = select(Product).options(
+        selectinload(Product.category),
+        selectinload(Product.options),
+    )
+
+    if keyword:
+        stmt = stmt.where(
+            or_(
+                Product.name.icontains(keyword, autoescape=True),
+                Product.brand.icontains(keyword, autoescape=True),
+            )
+        )
+
+    if category_id:
+        children = select(Category.id).where(Category.parent_id == category_id)
+        stmt = stmt.where(
+            or_(
+                Product.category_id == category_id,
+                Product.category_id.in_(children),
+            )
+        )
+
+    if status:
+        stmt = stmt.where(Product.status == status)
+
+    return paginate(db, stmt.order_by(Product.id.desc()), page)

@@ -6,6 +6,7 @@ from app.core.pagination import Page, PageParams
 from app.domains.product import repository as repo
 from app.domains.product.models import Product, ProductOption
 from app.domains.product.schemas import (
+    AdminProductItem,
     CategoryBrief,
     CategoryOut,
     MeasurementOut,
@@ -14,6 +15,7 @@ from app.domains.product.schemas import (
     ProductImageOut,
     ProductListItem,
     ProductSearchParams,
+    ProductStatus,
     StyleTagOut,
 )
 from app.domains.user import repository as user_repo
@@ -93,8 +95,10 @@ def list_products(
     )
 
 
-def get_detail(db: Session, user: User | None, product_id: int) -> ProductDetail:
-    product = repo.get_product(db, product_id)
+def get_detail(
+    db: Session, user: User | None, product_id: int, include_hidden: bool = False
+) -> ProductDetail:
+    product = repo.get_product(db, product_id, include_hidden)
     if product is None:
         raise not_found("상품")
 
@@ -156,3 +160,29 @@ def category_tree(db: Session) -> list[CategoryOut]:
         else:
             nodes[row.parent_id].children.append(node)
     return roots
+
+
+def admin_list(
+    db: Session,
+    keyword: str | None,
+    category_id: int | None,
+    status: ProductStatus | None,
+    page: PageParams,
+) -> Page[AdminProductItem]:
+    products, total = repo.admin_search(db, keyword, category_id, status, page)
+    items = [
+        AdminProductItem(
+            id=p.id,
+            name=p.name,
+            brand=p.brand,
+            category_name=p.category.name,
+            price=p.price,
+            sale_price=p.sale_price,
+            status=p.status,
+            thumbnail_url=p.thumbnail_url,
+            total_stock=sum(o.stock for o in p.options),
+            created_at=p.created_at,
+        )
+        for p in products
+    ]
+    return Page(items=items, total=total, page=page.page, page_size=page.page_size)
