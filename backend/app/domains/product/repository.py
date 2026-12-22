@@ -1,6 +1,6 @@
 from collections.abc import Collection
 
-from sqlalchemy import case, exists, func, or_, select, update
+from sqlalchemy import case, delete, exists, func, or_, select, update
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.pagination import PageParams, paginate
@@ -8,11 +8,13 @@ from app.domains.order.models import Order, OrderItem
 from app.domains.product.models import (
     Category,
     Product,
+    ProductImage,
+    ProductMeasurement,
     ProductOption,
     ProductStyleTag,
     StyleTag,
 )
-from app.domains.product.schemas import ProductSearchParams
+from app.domains.product.schemas import ProductSearchParams, ProductStatus
 
 # shortcut: 상품마다 order_items를 훑는다, 주문이 수만 건이 되면 product_id 인덱스를 추가한다.
 _SOLD = (
@@ -268,3 +270,89 @@ def refresh_sold_out(db: Session, product_ids: Collection[int]) -> None:
         .where(Product.id.in_(product_ids), Product.status != "HIDDEN")
         .values(status=case((in_stock, "ON_SALE"), else_="SOLD_OUT"))
     )
+
+
+def count_on_sale(db: Session) -> int:
+    stmt = select(func.count()).select_from(Product).where(Product.status == "ON_SALE")
+    return db.scalar(stmt)
+
+
+def low_stock_options(db: Session, max_stock: int, limit: int) -> list[ProductOption]:
+    stmt = (
+        select(ProductOption)
+        .join(Product, ProductOption.product_id == Product.id)
+        .where(ProductOption.stock.between(1, max_stock), Product.status != "HIDDEN")
+        .options(selectinload(ProductOption.product))
+        .order_by(ProductOption.stock.asc(), ProductOption.id.asc())
+        .limit(limit)
+    )
+    return list(db.scalars(stmt))
+
+
+def admin_search(
+    db: Session,
+    keyword: str | None,
+    category_id: int | None,
+    status: ProductStatus | None,
+    page: PageParams,
+) -> tuple[list[Product], int]:
+    stmt = select(Product).options(
+        selectinload(Product.category),
+        selectinload(Product.options),
+    )
+
+    if keyword:
+        stmt = stmt.where(
+            or_(
+                Product.name.icontains(keyword, autoescape=True),
+                Product.brand.icontains(keyword, autoescape=True),
+            )
+        )
+
+    if category_id:
+        children = select(Category.id).where(Category.parent_id == category_id)
+        stmt = stmt.where(
+            or_(
+                Product.category_id == category_id,
+                Product.category_id.in_(children),
+            )
+        )
+
+    if status:
+        stmt = stmt.where(Product.status == status)
+
+    return paginate(db, stmt.order_by(Product.id.desc()), page)
+
+
+def count_style_tags(db: Session, ids: list[int]) -> int:
+    stmt = select(func.count()).select_from(StyleTag).where(StyleTag.id.in_(ids))
+    return db.scalar(stmt)
+
+
+def replace_style_tags(db: Session, product_id: int, tag_ids: list[int]) -> None:
+    db.execute(delete(ProductStyleTag).where(ProductStyleTag.product_id == product_id))
+    db.add_all([ProductStyleTag(product_id=product_id, style_tag_id=t) for t in tag_ids])
+
+
+def find_option(db: Session, product_id: int, color: str, size: str) -> ProductOption | None:
+    stmt = select(ProductOption).where(
+        ProductOption.product_id == product_id,
+        ProductOption.color == color,
+        ProductOption.size == size,
+    )
+    return db.scalar(stmt)
+
+
+def get_measurement(db: Session, product_id: int, size: str) -> ProductMeasurement | None:
+    stmt = select(ProductMeasurement).where(
+        ProductMeasurement.product_id == product_id,
+        ProductMeasurement.size == size,
+    )
+    return db.scalar(stmt)
+
+
+def next_image_order(db: Session, product_id: int) -> int:
+    stmt = select(func.coalesce(func.max(ProductImage.sort_order), -1) + 1).where(
+        ProductImage.product_id == product_id
+    )
+    return db.scalar(stmt)
