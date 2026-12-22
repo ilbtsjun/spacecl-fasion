@@ -1,9 +1,13 @@
+from datetime import datetime
 from typing import Literal
 
 from pydantic import Field, field_validator, model_validator
 
 from app.core.colors import normalize_color
 from app.core.schemas import CamelModel
+
+
+ProductStatus = Literal["ON_SALE", "SOLD_OUT", "HIDDEN"]
 
 
 class ProductSearchParams(CamelModel):
@@ -114,3 +118,16 @@ class FitCompareResult(CamelModel):
     slot: str
     best_size: str | None
     message: str
+
+
+class AdminProductItem(CamelModel):
+    id: int
+    name: str
+    brand: str
+    category_name: str
+    price: int
+    sale_price: int | None
+    status: ProductStatus
+    thumbnail_url: str | None
+    total_stock: int
+    created_at: datetime
