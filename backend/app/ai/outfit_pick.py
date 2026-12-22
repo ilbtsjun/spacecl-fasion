@@ -21,13 +21,14 @@ import logging
 import re
 
 from app.ai import llm_client
-from app.core.colors import COLOR_ALIASES
+from app.core.colors import COLOR_ALIASES, COLOR_KO
 from app.core.options import (
     BODY_TYPE_LABELS,
     OCCASION_LABELS,
     OCCASION_TAGS,
     PERSONAL_COLOR_COLORS,
     PERSONAL_COLOR_LABELS,
+    SLOT_LABELS,
 )
 
 logger = logging.getLogger(__name__)
@@ -39,13 +40,6 @@ MAX_TOKENS = 250  # 번호 + 이유 한 문장 JSON. 모자라면 끊겨서 규�
 REASON_MIN, REASON_MAX = 10, 200
 NAME_MAX = 24
 
-SLOT_LABELS = {"TOP": "상의", "BOTTOM": "하의", "OUTER": "아우터", "SHOES": "신발"}
-COLOR_LABELS = {
-    "BLACK": "검정", "WHITE": "흰색", "GRAY": "회색", "NAVY": "네이비", "BLUE": "파랑",
-    "SKYBLUE": "하늘색", "BEIGE": "베이지", "BROWN": "갈색", "KHAKI": "카키", "GREEN": "초록",
-    "RED": "빨강", "PINK": "분홍", "YELLOW": "노랑", "PURPLE": "보라", "ORANGE": "주황",
-    "IVORY": "아이보리",
-}
 
 
 class InvalidPick(ValueError):
@@ -104,7 +98,7 @@ def build_pool(candidates: dict[str, list[dict]], budget: int) -> tuple[list[dic
 # ---------- 규칙 이유 ----------
 
 def _color_names(codes) -> str:
-    return ", ".join(COLOR_LABELS.get(c, c) for c in codes)
+    return ", ".join(COLOR_KO.get(c, c) for c in codes)
 
 
 def rule_reason(chosen: dict, ctx: dict) -> str:
@@ -112,6 +106,7 @@ def rule_reason(chosen: dict, ctx: dict) -> str:
     items = list(chosen["items"].values())
     tags = {t for p in items for t in p.get("styleTags", [])}
     colors = {c for p in items for c in p.get("colors", [])}
+    avoid = set(ctx.get("avoidColors") or [])  # 피하는 색은 "잘 맞는 색", "좋아하는 색"으로 말하지 않는다
     occasion = ctx.get("occasion")
     label = OCCASION_LABELS.get(occasion, "일상")
 
@@ -127,11 +122,11 @@ def rule_reason(chosen: dict, ctx: dict) -> str:
         parts.append(f"선호하신 {'·'.join(liked)} 스타일이 들어 있어요.")
 
     pc = ctx.get("personalColor")
-    good = sorted(colors & PERSONAL_COLOR_COLORS.get(pc, set()))
+    good = sorted((colors & PERSONAL_COLOR_COLORS.get(pc, set())) - avoid)
     if good:
         parts.append(f"{PERSONAL_COLOR_LABELS.get(pc, '')}에 잘 맞는 {_color_names(good)} 색이 포함돼 있어요.")
     else:
-        pref = sorted(colors & set(ctx.get("preferredColors") or []))
+        pref = sorted((colors & set(ctx.get("preferredColors") or [])) - avoid)
         if pref:
             parts.append(f"좋아하시는 {_color_names(pref)} 색이 포함돼 있어요.")
 
@@ -178,7 +173,7 @@ def build_user_prompt(ctx: dict, picked: list[dict]) -> str:
     pc = ctx.get("personalColor")
     if pc in PERSONAL_COLOR_LABELS:
         lines.append(
-            f"- 퍼스널컬러: {PERSONAL_COLOR_LABELS[pc]} (어울리는 색: {_color_names(sorted(PERSONAL_COLOR_COLORS[pc]))})"
+            f"- 퍼스널컬러: {PERSONAL_COLOR_LABELS[pc]} (어울리는 색: {_color_names(sorted(PERSONAL_COLOR_COLORS[pc] - set(ctx.get('avoidColors') or [])))})"
         )
     if ctx.get("preferredColors"):
         lines.append(f"- 좋아하는 색: {_color_names(ctx['preferredColors'])}")
@@ -193,7 +188,7 @@ def build_user_prompt(ctx: dict, picked: list[dict]) -> str:
         lines.append(f"세트 {i} (합계 {c['total']:,}원)")
         for slot, p in c["items"].items():
             tags = "·".join(p.get("styleTags", [])) or "-"
-            colors = ", ".join(COLOR_LABELS.get(x, x) for x in p.get("colors", [])) or "-"
+            colors = ", ".join(COLOR_KO.get(x, x) for x in p.get("colors", [])) or "-"
             lines.append(f"- {SLOT_LABELS.get(slot, slot)}: {_short(p['name'])} / {p['price']:,}원 / {tags} / {colors}")
         lines.append(f"기본 설명: {rule_reason(c, ctx)}")
     return "\n".join(lines)
@@ -231,12 +226,19 @@ def _close_json(s: str) -> str | None:
 
 
 _BEST_RE = re.compile(r'"best"\s*:\s*"?(\d+)"?\s*,\s*"reason"\s*:\s*"((?:[^"\\]|\\.)*)"')
+_BAD_ESCAPE = re.compile(r'\\(?!["\\/bfnrtu])')  # \' 처럼 JSON에 없는 이스케이프
+
+
+def _loads(chunk: str):
+    """줄바꿈이 섞인 문자열도 읽는다(strict=False). 못 읽으면 JSONDecodeError."""
+    return json.loads(chunk, strict=False)
 
 
 def parse_best(text: str) -> tuple[int, str]:
-    """LLM 응답에서 (베스트 세트 번호, 이유)를 뽑는다. 못 뽑으면 InvalidPick."""
+    """LLM 응답에서 (베스트 세트 번호, 이유)를 뽑는다. 못 뽑으면 InvalidPick(다른 예외는 내보내지 않는다)."""
     text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
     text = re.sub(r"^```(?:json)?|```$", "", text.strip(), flags=re.M).strip()
+    text = _BAD_ESCAPE.sub("", text)  # 잘못된 백슬래시는 지운다("\'" -> "'")
     start = text.find("{")
     if start == -1:
         raise InvalidPick("JSON을 찾지 못했습니다.")
@@ -245,7 +247,7 @@ def parse_best(text: str) -> tuple[int, str]:
         if not chunk:
             continue
         try:
-            data = json.loads(chunk)
+            data = _loads(chunk)
             break
         except json.JSONDecodeError:
             continue
@@ -255,7 +257,10 @@ def parse_best(text: str) -> tuple[int, str]:
         m = _BEST_RE.search(text)
         if not m:
             raise InvalidPick("JSON 해석 실패: best와 reason을 찾지 못했습니다.")
-        num, reason = int(m.group(1)), json.loads('"' + m.group(2) + '"')
+        try:
+            num, reason = int(m.group(1)), _loads('"' + m.group(2) + '"')
+        except (json.JSONDecodeError, ValueError) as exc:
+            raise InvalidPick(f"JSON 해석 실패: {exc}") from exc
     if isinstance(num, str) and num.strip().isdigit():
         num = int(num.strip())
     if not isinstance(num, int) or isinstance(num, bool):
@@ -265,21 +270,46 @@ def parse_best(text: str) -> tuple[int, str]:
     return num, reason
 
 
+_UNIT_AMOUNT = re.compile(
+    r"(?:(\d+(?:\.\d+)?)\s*만)?\s*(?:(\d+(?:\.\d+)?)\s*천)?\s*(?:(\d+(?:\.\d+)?)\s*백)?\s*원"
+)
+
+
+def _amounts(reason: str) -> list[tuple[float, int]]:
+    """이유에 적힌 금액을 (값, 허용 오차)로 뽑는다. 55,000원은 오차 0, 5만 5천원/9.8만원 같은 단위 표기는 오차 1,000원."""
+    found = [(int(m.group(1).replace(",", "")), 0) for m in re.finditer(r"(\d[\d,]*)\s*원", reason)]
+    for m in _UNIT_AMOUNT.finditer(reason):
+        man, cheon, baek = m.groups()
+        if man is None and cheon is None and baek is None:
+            continue  # 숫자 없는 "원"
+        value = float(man or 0) * 10_000 + float(cheon or 0) * 1_000 + float(baek or 0) * 100
+        found.append((value, 1_000))
+    return found
+
+
 def _amount_ok(reason: str, allowed: set[int]) -> bool:
-    """이유에 적힌 금액은 이 세트의 가격, 합계, 예산과 같아야 한다(만원 단위 표기는 1,000원 오차 허용)."""
-    for m in re.finditer(r"(\d[\d,]*)\s*원", reason):
-        if int(m.group(1).replace(",", "")) not in allowed:
-            return False
-    for m in re.finditer(r"(\d+(?:\.\d+)?)\s*만\s*원", reason):
-        value = float(m.group(1)) * 10_000
-        if not any(abs(value - a) <= 1_000 for a in allowed):
-            return False
-    return True
+    """이유에 적힌 금액은 이 세트의 가격, 합계, 예산과 같아야 한다(5만 5천원처럼 단위로 쓴 금액은 1,000원 오차 허용)."""
+    return all(any(abs(value - a) <= tol for a in allowed) for value, tol in _amounts(reason))
+
+
+_COLOR_WORDS = sorted((w for w in COLOR_ALIASES if len(w) >= 2), key=len, reverse=True)
+
+
+def colors_in(reason: str) -> set[str]:
+    """이유에 나온 색 이름을 표준색으로 바꿔 모은다. 긴 이름부터 찾고 찾은 부분은 지워서,
+    '스카이블루' 안의 '블루'를 파랑으로 잘못 읽지 않는다."""
+    text = reason.lower()
+    found: set[str] = set()
+    for word in _COLOR_WORDS:
+        if word in text:
+            found.add(COLOR_ALIASES[word])
+            text = text.replace(word, " ")
+    return found
 
 
 def _colors_ok(reason: str, set_colors: set[str]) -> bool:
     """이유에 나온 색 이름은 이 세트에 실제로 있는 색이어야 한다."""
-    return all(code in set_colors for alias, code in COLOR_ALIASES.items() if len(alias) >= 2 and alias in reason)
+    return colors_in(reason) <= set_colors
 
 
 def check_reason(reason, chosen: dict, others: list[dict], ctx: dict) -> str:
@@ -309,7 +339,9 @@ def check_reason(reason, chosen: dict, others: list[dict], ctx: dict) -> str:
 async def _ask_llm(messages: list[dict], timeout: float) -> str:
     async def run() -> str:
         parts: list[str] = []
-        async for token in llm_client.stream_chat(messages, temperature=0.3, max_tokens=MAX_TOKENS):
+        async for token in llm_client.stream_chat(
+            messages, temperature=0.3, max_tokens=MAX_TOKENS, first_token_timeout=timeout
+        ):
             parts.append(token)
         return "".join(parts)
 
