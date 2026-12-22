@@ -9,6 +9,7 @@ PersonalColor = Literal["SPRING_WARM", "SUMMER_COOL", "AUTUMN_WARM", "WINTER_COO
 
 OCCASION_LABELS = {"DAILY": "일상", "DATE": "데이트", "WORK": "출근", "TRAVEL": "여행"}
 BODY_TYPE_LABELS = {"SLIM": "마른", "NORMAL": "보통", "CHUBBY": "통통", "MUSCULAR": "근육형"}
+SLOT_LABELS = {"TOP": "상의", "BOTTOM": "하의", "OUTER": "아우터", "SHOES": "신발"}
 PERSONAL_COLOR_LABELS = {
     "SPRING_WARM": "봄 웜톤",
     "SUMMER_COOL": "여름 쿨톤",
@@ -40,5 +41,6 @@ SLOT_RATIO: dict[bool, dict[str, float]] = {
     True: {"TOP": 0.25, "BOTTOM": 0.25, "OUTER": 0.30, "SHOES": 0.20},
 }
 
+assert set(SLOT_LABELS) == set(get_args(BuildSlot))
 assert set(OCCASION_LABELS) == set(get_args(Occasion)) == set(OCCASION_TAGS)
 assert set(PERSONAL_COLOR_LABELS) == set(get_args(PersonalColor)) == set(PERSONAL_COLOR_COLORS)
