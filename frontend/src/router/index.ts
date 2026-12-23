@@ -7,6 +7,10 @@ import SignupView from '../views/SignupView.vue'
 import { useAuthStore } from '@/stores/auth'
 import MyPageView from '../views/MyPageView.vue'
 import AdminView from '../views/AdminView.vue'
+import ProductDetailView from '../views/ProductDetailView.vue'
+import CartView from '../views/CartView.vue'
+import CheckoutView from '../views/CheckoutView.vue'
+import PaymentView from '../views/PaymentView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -21,6 +25,11 @@ const router = createRouter({
       path: '/products',
       name: 'products',
       component: ProductListView,
+    },
+    {
+      path: '/products/:id',
+      name: 'product-detail',
+      component: ProductDetailView,
     },
     {
       path: '/budget-styling',
@@ -52,6 +61,30 @@ const router = createRouter({
       meta: {
         requiresAuth: true,
         requiresAdmin: true,
+      },
+    },
+    {
+      path: '/cart',
+      name: 'cart',
+      component: CartView,
+      meta: {
+        requiresAuth: true,
+      },
+    },
+    {
+      path: '/checkout',
+      name: 'checkout',
+      component: CheckoutView,
+      meta: {
+        requiresAuth: true,
+      },
+    },
+    {
+      path: '/payment',
+      name: 'payment',
+      component: PaymentView,
+      meta: {
+        requiresAuth: true,
       },
     },
   ],
