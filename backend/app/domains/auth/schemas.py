@@ -21,6 +21,8 @@ class SignupRequest(CamelModel):
     def check_password(cls, v: str) -> str:
         if not (re.search(r"[A-Za-z]", v) and re.search(r"\d", v)):
             raise ValueError("영문과 숫자를 모두 포함해야 합니다.")
+        if len(v.encode()) > 72:
+            raise ValueError("비밀번호가 너무 깁니다.")
         return v
 
     @field_validator("nickname", mode="before")
