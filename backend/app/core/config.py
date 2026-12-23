@@ -41,6 +41,7 @@ class Settings(BaseSettings):
     MAX_UPLOAD_MB: int = 5
 
     COOKIE_SECURE: bool = False
+    API_DOCS: bool = True
 
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
