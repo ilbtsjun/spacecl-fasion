@@ -3,6 +3,7 @@ import HomeView from '../views/HomeView.vue'
 import ProductListView from '../views/ProductListView.vue'
 import BudgetStylingView from '../views/BudgetStylingView.vue'
 import LoginView from '../views/LoginView.vue'
+import PasswordResetView from '../views/PasswordResetView.vue'
 import SignupView from '../views/SignupView.vue'
 import { useAuthStore } from '@/stores/auth'
 import MyPageView from '../views/MyPageView.vue'
@@ -41,6 +42,11 @@ const router = createRouter({
       path: '/login',
       name: 'login',
       component: LoginView,
+    },
+    {
+      path: '/password-reset',
+      name: 'password-reset',
+      component: PasswordResetView,
     },
     {
       path: '/signup',
@@ -118,8 +124,12 @@ router.beforeEach(async (to) => {
   }
 
   if (
-    auth.isLoggedIn &&
-    (to.path === '/login' || to.path === '/signup')
+  auth.isLoggedIn &&
+  (
+    to.path === '/login' ||
+    to.path === '/signup' ||
+    to.path === '/password-reset'
+  )
   ) {
     return { path: '/' }
   }
