@@ -108,8 +108,18 @@ function handleSearch() {
           로그인
         </RouterLink>
 
-        <RouterLink to="/mypage">
-          마이페이지
+        <RouterLink
+          v-if="auth.isAdmin"
+          to="/admin"
+        >
+          ADMIN
+        </RouterLink>
+
+        <RouterLink
+          v-else
+          to="/mypage"
+        >
+          MY PAGE
         </RouterLink>
 
         <RouterLink to="/cart">
