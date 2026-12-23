@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.pagination import PageParams, paginate
@@ -66,3 +66,10 @@ def daily_stats(db: Session, since: datetime) -> dict[date, tuple[int, int]]:
         .group_by(day)
     )
     return {d: (count, total) for d, count, total in db.execute(stmt)}
+
+
+def has_active_order(db: Session, user_id: int) -> bool:
+    stmt = select(
+        exists().where(Order.user_id == user_id, Order.status.in_(["PAID", "SHIPPING"]))
+    )
+    return db.scalar(stmt)

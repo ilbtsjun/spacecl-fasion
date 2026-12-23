@@ -8,10 +8,11 @@ sessionId는 chat_sessions.session_key(UUID 문자열)다.
 로그인한 사용자가 만든 세션은 그 사용자만 읽고 쓸 수 있고, 비회원 세션은 sessionId를 아는 사람이 쓴다.
 """
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 
 from app.core.deps import DbSession, OptionalUser
+from app.core.rate_limit import rate_limit
 from app.domains.chat import service
 from app.domains.chat.schemas import MessageCreateRequest, MessageResponse, SessionResponse
 
@@ -29,7 +30,7 @@ def list_messages(session_id: str, db: DbSession, user: OptionalUser):
 
 
 # async가 아닌 일반 함수로 둔다: DB 작업이 스레드풀에서 돌아 이벤트 루프를 막지 않는다.
-@router.post("/sessions/{session_id}/messages")
+@router.post("/sessions/{session_id}/messages", dependencies=[Depends(rate_limit(20))])
 def send_message(
     session_id: str, body: MessageCreateRequest, db: DbSession, user: OptionalUser
 ):

@@ -1,8 +1,11 @@
+from datetime import datetime, timezone
+
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import AppError, not_found
 from app.core.masking import mask_email, mask_phone
 from app.core.pagination import Page, PageParams
+from app.core.security import verify_password
 from app.domains.order import repository as order_repo
 from app.domains.user import repository as repo
 from app.domains.user.models import User
@@ -12,6 +15,7 @@ from app.domains.user.schemas import (
     ProfileIn,
     ProfileOut,
     UserUpdate,
+    WithdrawRequest,
 )
 
 
@@ -52,6 +56,23 @@ def save_profile(db: Session, user: User, body: ProfileIn) -> ProfileOut:
     repo.replace_style_tags(db, user.id, body.style_tag_ids)
     db.commit()
     return get_profile(db, user)
+
+
+def withdraw(db: Session, user: User, body: WithdrawRequest) -> None:
+    if not verify_password(body.password, user.password_hash):
+        raise AppError(400, "INVALID_PASSWORD", "비밀번호가 올바르지 않습니다.")
+    if order_repo.has_active_order(db, user.id):
+        raise AppError(409, "INVALID_STATUS", "진행 중인 주문이 있으면 탈퇴할 수 없습니다.")
+    repo.delete_personal_data(db, user.id)
+    repo.revoke_all_refresh(db, user.id)
+    user.email = f"deleted_{user.id}@codi.invalid"
+    user.nickname = "탈퇴회원"
+    user.phone = None
+    user.address = None
+    user.password_hash = None
+    user.provider_subject = None
+    user.deleted_at = datetime.now(timezone.utc)
+    db.commit()
 
 
 def admin_list(db: Session, keyword: str | None, page: PageParams) -> Page[AdminUserListItem]:
