@@ -380,6 +380,7 @@ onMounted(async () => {
 
               <RouterLink
                 :to="{ name: 'product-detail', params: { id: item.product.id } }"
+                target="_blank"
                 class="product-link"
               >
                 <ProductCard
