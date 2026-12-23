@@ -378,13 +378,17 @@ onMounted(async () => {
             <div v-for="item in outfit.items" :key="item.slot">
               <p class="slot-name">{{ slotNames[item.slot] || item.slot }}</p>
 
-              <ProductCard
-                :id="item.product.id"
-                :name="item.product.name"
-                :brand="item.product.brand"
-                :price="item.product.finalPrice"
-                :image-url="item.product.thumbnailUrl ?? undefined"
-              />
+              <RouterLink
+                :to="{ name: 'product-detail', params: { id: item.product.id } }"
+                class="product-link"
+              >
+                <ProductCard
+                  :name="item.product.name"
+                  :brand="item.product.brand"
+                  :price="item.product.finalPrice"
+                  :image-url="item.product.thumbnailUrl ?? undefined"
+                />
+              </RouterLink>
             </div>
           </div>
 
@@ -572,6 +576,12 @@ onMounted(async () => {
   margin-bottom: 10px;
   color: #555B64;
   font-size: 12px;
+}
+
+.product-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
 }
 
 .outfit-total {
