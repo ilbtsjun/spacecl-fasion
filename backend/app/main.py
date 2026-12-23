@@ -28,6 +28,7 @@ from app.domains.outfit.router import router as outfit_router
 from app.domains.product.admin_router import option_router as admin_option_router
 from app.domains.product.admin_router import router as admin_product_router
 from app.domains.product.router import router as product_router
+from app.domains.recommendation.router import router as recommendation_router
 from app.domains.user.admin_router import router as admin_user_router
 from app.domains.user.router import router as user_router
 
@@ -61,6 +62,7 @@ def create_app() -> FastAPI:
     app.include_router(order_router)
     app.include_router(faq_router)
     app.include_router(chat_router)
+    app.include_router(recommendation_router)
     app.include_router(admin_router)
     app.include_router(admin_order_router)
     app.include_router(admin_user_router)

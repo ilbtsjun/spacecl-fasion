@@ -40,7 +40,7 @@
 }
 ```
 - `price`는 **최종가**(`sale_price`가 있으면 그 값), `colors`는 재고 있는 색, `score`는 `builder.score` 값.
-- DB에서 만드는 예시는 `outfit_input.load_input(db, user_id, occasion, budget, include_outer, gender)`.
+- DB에서 만드는 예시는 `outfit_input.load_input(db, user_id, occasion, budget, include_outer, gender, exclude_ids)`.
 - **LLM에 보내지 않는 값**: 이메일, 닉네임, 연락처, 주소, 키, 몸무게, 신발 사이즈. (`ctx`에 넣어도 프롬프트에 쓰지 않는다. 시험으로 확인함)
 
 ## 출력
@@ -86,8 +86,7 @@ def recommend(db, user, body):
         raise AppError(400, "BUDGET_TOO_LOW", "이 예산으로는 코디를 만들 수 없어요. 예산을 올려 주세요.")
     ...  # items의 상품 id로 상품 조회 후 응답 구성, source는 그대로 내보낸다
 ```
-`load_input`의 후보 고르는 부분은 `outfit/service.build`와 같은 로직이라, 한곳으로 합치는 편이 좋다
-(예: `build`에서 후보 수집을 함수로 빼고 둘이 같이 쓰기).
+`load_input`과 `outfit/service.build`는 `outfit/service.collect_candidates`로 같은 후보를 고른다.
 
 ## 실측 (LLM이 실제로 몇 초 걸리는지)
 ```powershell

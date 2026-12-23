@@ -1,3 +1,5 @@
+from collections.abc import Collection
+
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import AppError, not_found
@@ -25,6 +27,7 @@ from app.domains.outfit.schemas import (
     ReplaceIn,
 )
 from app.domains.product import repository as product_repo
+from app.domains.product.models import Product
 from app.domains.product.schemas import ProductListItem
 from app.domains.product.service import final_price, genders_for, to_list_item
 from app.domains.user import repository as user_repo
@@ -63,18 +66,30 @@ def _to_out(outfit: Outfit) -> OutfitOut:
     )
 
 
-def build(db: Session, user: User | None, body: BuildIn) -> BuildResult:
-    ctx, genders = _prepare(db, user, body)
-
+def collect_candidates(
+    db: Session,
+    ctx: builder.ScoreContext,
+    genders: tuple[str, ...] | None,
+    budget: int,
+    include_outer: bool,
+    exclude_ids: Collection[int] = (),
+) -> tuple[dict[str, list[Product]], dict[int, float]]:
     cands, scores = {}, {}
-    for slot, slot_budget in builder.slot_budgets(body.budget, body.include_outer).items():
+    for slot, slot_budget in builder.slot_budgets(budget, include_outer).items():
         # 1.5배 여유: 한 슬롯이 비싸도 다른 슬롯이 싸면 합계는 예산 안에 든다.
         products = product_repo.candidates_for_slot(
-            db, slot, int(slot_budget * 1.5), genders
+            db, slot, int(slot_budget * 1.5), genders, exclude_ids=exclude_ids
         )
         for p in products:
             scores[p.id] = builder.score(p, ctx, slot_budget)
         cands[slot] = builder.pick_candidates(products, scores, CANDIDATES_PER_SLOT)
+
+    return cands, scores
+
+
+def build(db: Session, user: User | None, body: BuildIn) -> BuildResult:
+    ctx, genders = _prepare(db, user, body)
+    cands, scores = collect_candidates(db, ctx, genders, body.budget, body.include_outer)
 
     combo = None
     if all(cands.values()):
