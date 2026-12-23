@@ -56,3 +56,19 @@ def new_refresh_token() -> str:
 def hash_token(token: str) -> str:
     """DB에는 해시만 저장하고 원문은 쿠키로만 보낸다."""
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+def reset_fingerprint(password_hash: str) -> str:
+    return hash_token(password_hash)[:16]
+
+
+def create_reset_token(user_id: int, password_hash: str) -> str:
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": str(user_id),
+        "type": "reset",
+        "fp": reset_fingerprint(password_hash),
+        "iat": now,
+        "exp": now + timedelta(minutes=settings.RESET_TOKEN_MINUTES),
+    }
+    return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
