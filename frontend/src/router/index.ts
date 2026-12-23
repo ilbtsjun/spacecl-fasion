@@ -8,6 +8,11 @@ import { useAuthStore } from '@/stores/auth'
 import MyPageView from '../views/MyPageView.vue'
 import AdminView from '../views/AdminView.vue'
 import AiStylingView from '../views/AiStylingView.vue'
+import ProductDetailView from '../views/ProductDetailView.vue'
+import CartView from '../views/CartView.vue'
+import CheckoutView from '../views/CheckoutView.vue'
+import PaymentView from '../views/PaymentView.vue'
+import NotFoundView from '../views/NotFoundView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -22,6 +27,11 @@ const router = createRouter({
       path: '/products',
       name: 'products',
       component: ProductListView,
+    },
+    {
+      path: '/products/:id',
+      name: 'product-detail',
+      component: ProductDetailView,
     },
     {
       path: '/budget-styling',
@@ -62,6 +72,35 @@ const router = createRouter({
       meta: {
         requiresAuth: true,
       },
+    },
+    {
+      path: '/cart',
+      name: 'cart',
+      component: CartView,
+      meta: {
+        requiresAuth: true,
+      },
+    },
+    {
+      path: '/checkout',
+      name: 'checkout',
+      component: CheckoutView,
+      meta: {
+        requiresAuth: true,
+      },
+    },
+    {
+      path: '/payment',
+      name: 'payment',
+      component: PaymentView,
+      meta: {
+        requiresAuth: true,
+      },
+    },
+    {
+      path: '/:pathMatch(.*)*',
+      name: 'not-found',
+      component: NotFoundView,
     },
   ],
 })
