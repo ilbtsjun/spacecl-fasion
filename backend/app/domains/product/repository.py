@@ -42,8 +42,8 @@ def search_products(
         )
 
     if params.keyword:
-        name = Product.name.ilike(f"%{params.keyword}%")
-        brand = Product.brand.ilike(f"%{params.keyword}%")
+        name = Product.name.icontains(params.keyword, autoescape=True)
+        brand = Product.brand.icontains(params.keyword, autoescape=True)
         stmt = stmt.where(or_(name, brand))
 
     if params.brand:

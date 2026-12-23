@@ -5,6 +5,7 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DataError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 logger = logging.getLogger(__name__)
@@ -71,6 +72,11 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def handle_http_error(request: Request, exc: StarletteHTTPException):
         code = HTTP_STATUS_CODES.get(exc.status_code, "HTTP_ERROR")
         return _error(exc.status_code, code, str(exc.detail))
+
+    @app.exception_handler(DataError)
+    async def handle_data_error(request: Request, exc: DataError):
+        logger.warning("DB data error: %s %s", request.method, request.url.path, exc_info=exc)
+        return _error(400, "BAD_REQUEST", "요청 값이 올바르지 않습니다.")
 
     @app.exception_handler(Exception)
     async def handle_unexpected_error(request: Request, exc: Exception):
