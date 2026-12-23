@@ -77,14 +77,22 @@ onMounted(fetchPopularProducts)
     </p>
 
     <div v-else class="product-grid">
-      <ProductCard
+      <RouterLink
         v-for="product in popularProducts"
         :key="product.id"
-        :name="product.name"
-        :brand="product.brand"
-        :price="product.finalPrice"
-        :image-url="product.thumbnailUrl ?? undefined"
-      />
+        :to="{
+          name: 'product-detail',
+          params: { id: product.id }
+        }"
+        class="product-link"
+      >
+        <ProductCard
+          :name="product.name"
+          :brand="product.brand"
+          :price="product.finalPrice"
+          :image-url="product.thumbnailUrl ?? undefined"
+        />
+      </RouterLink>
     </div>
 
     </section>
@@ -196,5 +204,12 @@ onMounted(fetchPopularProducts)
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 20px;
+}
+.product-link {
+  display: block;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
 }
 </style>
