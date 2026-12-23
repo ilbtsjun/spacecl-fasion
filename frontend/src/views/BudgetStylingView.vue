@@ -2,6 +2,9 @@
 import { ref, onMounted } from 'vue'
 import { http } from '../api/http'
 import ProductCard from '../components/ProductCard.vue'
+import { useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/auth'
+import { isAxiosError } from 'axios'
 
 interface Option {
   code: string
@@ -41,6 +44,13 @@ const gender = ref('')
 const includeOuter = ref(false)
 
 const result = ref<OutfitResult | null>(null)
+const router = useRouter()
+const auth = useAuthStore()
+
+const outfitTitle = ref('')
+const savingOutfit = ref(false)
+const outfitSaved = ref(false)
+const saveError = ref('')
 const loading = ref(false)
 const error = ref('')
 
@@ -93,6 +103,7 @@ async function fetchOptions() {
 
 // 예산 코디 추천
 async function buildOutfit() {
+  if (savingOutfit.value) return
   if (!options.value || loading.value) return
 
   error.value = ''
@@ -130,6 +141,8 @@ async function buildOutfit() {
     )
 
     result.value = data
+    outfitTitle.value = ''
+    resetSaveState()
   } catch {
     error.value =
       '코디를 구성하지 못했습니다. 예산이나 조건을 변경하거나 서버 연결을 확인해 주세요.'
@@ -140,6 +153,7 @@ async function buildOutfit() {
 
 // 상품 교체 후보 조회
 async function fetchCandidates(slot: string) {
+  if (savingOutfit.value) return
   if (!result.value || loading.value || replacing.value) return
 
   replacementSlot.value = slot
@@ -173,6 +187,7 @@ async function fetchCandidates(slot: string) {
 
 // 선택한 상품으로 교체
 function replaceProduct(product: Product) {
+  if (savingOutfit.value) return
   if (!result.value || replacing.value || loading.value) return
 
   const item = result.value.items.find(
@@ -194,6 +209,8 @@ function replaceProduct(product: Product) {
   item.product = product
   result.value.totalPrice = newTotal
 
+  resetSaveState()
+
   closeCandidates()
 }
 
@@ -203,6 +220,58 @@ function closeCandidates() {
   replacementSlot.value = ''
   candidates.value = []
   replacementError.value = ''
+}
+
+function resetSaveState() {
+  outfitSaved.value = false
+  saveError.value = ''
+}
+
+async function saveOutfit() {
+  if (
+    !result.value ||
+    savingOutfit.value ||
+    outfitSaved.value ||
+    loading.value ||
+    replacing.value
+  ) return
+
+  saveError.value = ''
+
+  if (!auth.isLoggedIn) {
+    saveError.value = '로그인 후 코디를 저장할 수 있습니다.'
+    return
+  }
+
+  const title = outfitTitle.value.trim()
+
+  if (!title || title.length > 50) {
+    saveError.value = '코디 이름을 1~50자로 입력해 주세요.'
+    return
+  }
+
+  savingOutfit.value = true
+
+  try {
+    await http.post('/outfits', {
+      title,
+      occasion: result.value.occasion,
+      budget: result.value.budget,
+      items: result.value.items.map(item => ({
+        slot: item.slot,
+        productId: item.product.id,
+      })),
+    })
+
+    outfitSaved.value = true
+  } catch (error) {
+    saveError.value = isAxiosError(error)
+      ? error.response?.data?.message
+        || '코디 저장에 실패했습니다.'
+      : '코디 저장에 실패했습니다.'
+  } finally {
+    savingOutfit.value = false
+  }
 }
 
 onMounted(fetchOptions)
@@ -395,6 +464,103 @@ onMounted(fetchOptions)
         </div>
       </div>
 
+      <div class="archive-save">
+
+        <span class="archive-label">
+          PERSONAL COLLECTION / ARCHIVE
+        </span>
+
+        <h3>SAVE YOUR LOOK.</h3>
+
+        <p>
+          완성된 코디를 나만의 컬렉션에 저장하세요.
+        </p>
+
+        <template v-if="auth.isLoggedIn">
+
+          <label for="outfit-title">
+            LOOK TITLE / 코디 이름
+          </label>
+
+          <input
+            id="outfit-title"
+            v-model="outfitTitle"
+            type="text"
+            maxlength="50"
+            placeholder="코디 이름을 입력하세요"
+            :disabled="savingOutfit"
+            @input="resetSaveState"
+          />
+
+          <div class="title-count">
+            {{ outfitTitle.length }} / 50
+          </div>
+
+          <button
+            type="button"
+            class="archive-save-button"
+            :disabled="
+              savingOutfit ||
+              outfitSaved ||
+              loading ||
+              replacing ||
+              !outfitTitle.trim()
+            "
+            @click="saveOutfit"
+          >
+            <span>
+              {{
+                savingOutfit
+                  ? 'SAVING...'
+                  : outfitSaved
+                    ? 'SAVED TO ARCHIVE'
+                    : 'SAVE TO ARCHIVE'
+              }}
+            </span>
+
+            <span>{{ outfitSaved ? '✓' : '↗' }}</span>
+          </button>
+
+          <template v-if="outfitSaved">
+
+            <p class="archive-success" role="status">
+              코디가 정상적으로 저장되었습니다.
+            </p>
+
+            <button
+              type="button"
+              class="archive-view-button"
+              @click="router.push({
+                path: '/mypage',
+                query: { tab: 'outfits' }
+              })"
+            >
+              VIEW MY ARCHIVE ↗
+            </button>
+
+          </template>
+
+        </template>
+
+        <button
+          v-else
+          type="button"
+          class="archive-save-button"
+          @click="router.push('/login')"
+        >
+          <span>LOGIN TO SAVE / 로그인 후 저장</span>
+          <span>↗</span>
+        </button>
+
+        <p
+          v-if="saveError"
+          class="archive-error"
+          role="alert"
+        >
+          {{ saveError }}
+        </p>
+
+      </div>
     </section>
 
   </main>
@@ -508,5 +674,124 @@ button:focus-visible, input:focus-visible { outline: 2px solid #555; outline-off
 
 .styling-form input[type="range"]:focus:not(:focus-visible) {
   outline: none;
+}
+
+.archive-save {
+  margin-top: 30px;
+  padding: 30px;
+  background: #DFE3E8;
+  border: 1px solid #A9ADB4;
+  color: #15171A;
+}
+
+.archive-label {
+  display: block;
+  margin-bottom: 16px;
+  color: #555B64;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+
+.archive-save h3 {
+  margin: 0 0 12px;
+  font-size: 28px;
+  font-weight: 400;
+  color: #15171A;
+}
+
+.archive-save p {
+  margin-bottom: 24px;
+  font-size: 13px;
+  color: #555B64;
+}
+
+.archive-save label {
+  display: block;
+  margin-bottom: 12px;
+  font-size: 11px;
+}
+
+.archive-save input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 50px;
+  padding: 0 16px;
+  border: 1px solid #A9ADB4;
+  border-radius: 0;
+  background: #F4F5F7;
+  color: #15171A;
+  font-size: 14px;
+}
+
+.archive-save input:focus {
+  outline: 1px solid #15171A;
+}
+
+.title-count {
+  margin: 8px 0 20px;
+  text-align: right;
+  color: #555B64;
+  font-size: 10px;
+}
+
+.archive-save-button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 50px;
+  padding: 16px;
+  border: none;
+  border-radius: 0;
+  background: #181B20;
+  color: #FFFFFF;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.archive-save-button:hover {
+  background: #30353D;
+}
+
+.archive-save-button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.archive-view-button {
+  width: 100%;
+  padding: 16px;
+  border: 1px solid #15171A;
+  border-radius: 0;
+  background: transparent;
+  color: #15171A;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.archive-view-button:hover {
+  background: #F4F5F7;
+}
+
+.archive-save .archive-success {
+  margin: 16px 0;
+  color: #28634B;
+  font-size: 12px;
+}
+
+.archive-save .archive-error {
+  margin: 16px 0 0;
+  color: #B32626;
+  font-size: 12px;
+}
+
+@media (max-width: 600px) {
+  .archive-save {
+    padding: 18px;
+  }
+
+  .archive-save h3 {
+    font-size: 24px;
+  }
 }
 </style>
