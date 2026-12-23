@@ -5,6 +5,10 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.pagination import PageParams, paginate
+from app.domains.cart.models import Cart
+from app.domains.chat.models import ChatSession
+from app.domains.order.models import Order
+from app.domains.outfit.models import Outfit
 from app.domains.product.models import StyleTag
 from app.domains.user.models import (
     RefreshToken,
@@ -88,3 +92,15 @@ def search_users(db: Session, keyword: str | None, page: PageParams) -> tuple[li
 def count_users(db: Session) -> int:
     stmt = select(func.count()).select_from(User).where(User.deleted_at.is_(None))
     return db.scalar(stmt)
+
+
+def delete_personal_data(db: Session, user_id: int) -> None:
+    db.execute(delete(Cart).where(Cart.user_id == user_id))
+    db.execute(delete(Outfit).where(Outfit.user_id == user_id))
+    db.execute(delete(ChatSession).where(ChatSession.user_id == user_id))
+    db.execute(delete(UserProfile).where(UserProfile.user_id == user_id))
+    db.execute(
+        update(Order)
+        .where(Order.user_id == user_id)
+        .values(receiver_name="탈퇴회원", phone="", address="", memo=None)
+    )

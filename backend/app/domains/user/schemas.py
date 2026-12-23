@@ -97,3 +97,7 @@ class AdminUserDetail(AdminUserListItem):
     phone: str | None
     order_count: int
     total_spent: int
+
+
+class WithdrawRequest(CamelModel):
+    password: str = Field(min_length=1, max_length=64)
