@@ -1,13 +1,25 @@
 import re
+from typing import Annotated
 
-from pydantic import EmailStr, Field, field_validator
+from pydantic import AfterValidator, EmailStr, Field, field_validator
 
 from app.core.schemas import CamelModel
 
 
+def check_password(v: str) -> str:
+    if not (re.search(r"[A-Za-z]", v) and re.search(r"\d", v)):
+        raise ValueError("영문과 숫자를 모두 포함해야 합니다.")
+    if len(v.encode()) > 72:
+        raise ValueError("비밀번호가 너무 깁니다.")
+    return v
+
+
+Password = Annotated[str, Field(min_length=8, max_length=64), AfterValidator(check_password)]
+
+
 class SignupRequest(CamelModel):
     email: EmailStr
-    password: str = Field(min_length=8, max_length=64)
+    password: Password
     nickname: str = Field(min_length=2, max_length=20)
     terms_agreed: bool
 
@@ -15,15 +27,6 @@ class SignupRequest(CamelModel):
     @classmethod
     def lower_email(cls, v: str) -> str:
         return v.lower()
-
-    @field_validator("password")
-    @classmethod
-    def check_password(cls, v: str) -> str:
-        if not (re.search(r"[A-Za-z]", v) and re.search(r"\d", v)):
-            raise ValueError("영문과 숫자를 모두 포함해야 합니다.")
-        if len(v.encode()) > 72:
-            raise ValueError("비밀번호가 너무 깁니다.")
-        return v
 
     @field_validator("nickname", mode="before")
     @classmethod
@@ -53,3 +56,21 @@ class AuthUser(CamelModel):
 class TokenResponse(CamelModel):
     access_token: str
     user: AuthUser
+
+
+class PasswordResetRequest(CamelModel):
+    email: EmailStr
+
+
+class PasswordResetVerify(CamelModel):
+    email: EmailStr
+    code: str = Field(pattern=r"^[0-9]{6}$")
+
+
+class PasswordResetToken(CamelModel):
+    reset_token: str
+
+
+class PasswordResetConfirm(CamelModel):
+    reset_token: str
+    new_password: Password

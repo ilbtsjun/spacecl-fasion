@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
+from fastapi import BackgroundTasks
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -7,12 +8,22 @@ from app.core.config import get_settings
 from app.core.exceptions import AppError
 from app.core.security import (
     create_access_token,
+    create_reset_token,
+    decode_token,
     hash_password,
     hash_token,
     new_refresh_token,
+    reset_fingerprint,
     verify_password,
 )
-from app.domains.auth.schemas import LoginRequest, SignupRequest
+from app.domains.auth import reset_code
+from app.domains.auth.mailer import send_reset_mail
+from app.domains.auth.schemas import (
+    LoginRequest,
+    PasswordResetConfirm,
+    PasswordResetVerify,
+    SignupRequest,
+)
 from app.domains.user import repository as user_repo
 from app.domains.user.models import RefreshToken, User
 
@@ -100,5 +111,46 @@ def logout(db: Session, raw: str) -> None:
         db.commit()
 
 
+def send_reset_code(db: Session, email: str, background_tasks: BackgroundTasks) -> None:
+    user = user_repo.get_by_email(db, email.lower())
+    if user is None or user.password_hash is None:
+        return
+    code = reset_code.issue_code(user.email)
+    background_tasks.add_task(send_reset_mail, user.email, code)
+
+
+def verify_reset_code(db: Session, body: PasswordResetVerify) -> str:
+    email = body.email.lower()
+    if not reset_code.check_code(email, body.code):
+        raise _reset_code_invalid()
+    user = user_repo.get_by_email(db, email)
+    if user is None or user.password_hash is None:
+        raise _reset_code_invalid()
+    return create_reset_token(user.id, user.password_hash)
+
+
+def reset_password(db: Session, body: PasswordResetConfirm) -> None:
+    try:
+        payload = decode_token(body.reset_token, "reset")
+    except AppError:
+        raise _reset_token_invalid()
+    user = user_repo.get_by_id(db, int(payload["sub"]))
+    if user is None or user.password_hash is None:
+        raise _reset_token_invalid()
+    if payload["fp"] != reset_fingerprint(user.password_hash):
+        raise _reset_token_invalid()
+    user.password_hash = hash_password(body.new_password)
+    user_repo.revoke_all_refresh(db, user.id)
+    db.commit()
+
+
 def _refresh_invalid() -> AppError:
     return AppError(401, "REFRESH_INVALID", "다시 로그인해 주세요.")
+
+
+def _reset_code_invalid() -> AppError:
+    return AppError(400, "INVALID_RESET_CODE", "인증번호가 올바르지 않거나 만료되었습니다.")
+
+
+def _reset_token_invalid() -> AppError:
+    return AppError(400, "INVALID_RESET_TOKEN", "다시 인증해 주세요.")

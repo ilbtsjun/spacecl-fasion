@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Depends, Response
+from fastapi import APIRouter, BackgroundTasks, Cookie, Depends, Response
 
 from app.core.config import get_settings
 from app.core.deps import DbSession
@@ -10,6 +10,10 @@ from app.domains.auth import service
 from app.domains.auth.schemas import (
     AuthUser,
     LoginRequest,
+    PasswordResetConfirm,
+    PasswordResetRequest,
+    PasswordResetToken,
+    PasswordResetVerify,
     SignupRequest,
     TokenResponse,
 )
@@ -89,3 +93,21 @@ def logout(
     if refresh_token is not None:
         service.logout(db, refresh_token)
         clear_refresh_cookie(response)
+
+
+@router.post("/password-reset", status_code=202, dependencies=[Depends(rate_limit(5))])
+def request_password_reset(
+    body: PasswordResetRequest, background_tasks: BackgroundTasks, db: DbSession
+) -> dict[str, str]:
+    service.send_reset_code(db, body.email, background_tasks)
+    return {"message": "가입된 이메일이면 인증번호를 보냈습니다."}
+
+
+@router.post("/password-reset/verify", dependencies=[Depends(rate_limit(10))])
+def verify_password_reset(body: PasswordResetVerify, db: DbSession) -> PasswordResetToken:
+    return PasswordResetToken(reset_token=service.verify_reset_code(db, body))
+
+
+@router.post("/password-reset/confirm", status_code=204, dependencies=[Depends(rate_limit(10))])
+def confirm_password_reset(body: PasswordResetConfirm, db: DbSession) -> None:
+    service.reset_password(db, body)
