@@ -14,13 +14,12 @@ settings = get_settings()
 
 
 def hash_password(raw: str) -> str:
-    """raw는 스키마에서 8~64자로 제한한다(bcrypt 72바이트 한도)."""
+    """raw는 스키마에서 8~64자, 72바이트 이하로 제한한다(bcrypt 한도)."""
     return bcrypt.hashpw(raw.encode(), bcrypt.gensalt()).decode()
 
 
 def verify_password(raw: str, hashed: str | None) -> bool:
-    # 소셜 가입자는 비밀번호 해시가 없다.
-    if hashed is None:
+    if hashed is None or len(raw.encode()) > 72:
         return False
     return bcrypt.checkpw(raw.encode(), hashed.encode())
 
@@ -57,3 +56,19 @@ def new_refresh_token() -> str:
 def hash_token(token: str) -> str:
     """DB에는 해시만 저장하고 원문은 쿠키로만 보낸다."""
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+def reset_fingerprint(password_hash: str) -> str:
+    return hash_token(password_hash)[:16]
+
+
+def create_reset_token(user_id: int, password_hash: str) -> str:
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": str(user_id),
+        "type": "reset",
+        "fp": reset_fingerprint(password_hash),
+        "iat": now,
+        "exp": now + timedelta(minutes=settings.RESET_TOKEN_MINUTES),
+    }
+    return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
