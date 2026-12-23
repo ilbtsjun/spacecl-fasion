@@ -238,12 +238,17 @@ function changePage(nextPage: number) {
         v-for="product in products"
         :key="product.id"
       >
-        <ProductCard
-          :name="product.name"
-          :brand="product.brand ?? undefined"
-          :price="product.finalPrice"
-          :image-url="product.thumbnailUrl ?? undefined"
-        />
+        <RouterLink
+          :to="`/products/${product.id}`"
+          class="product-link"
+        >
+          <ProductCard
+            :name="product.name"
+            :brand="product.brand ?? undefined"
+            :price="product.finalPrice"
+            :image-url="product.thumbnailUrl ?? undefined"
+          />
+        </RouterLink>
 
         <span
           v-if="product.status === 'SOLD_OUT'"
@@ -414,5 +419,11 @@ function changePage(nextPage: number) {
   .product-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+.product-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
 }
 </style>
