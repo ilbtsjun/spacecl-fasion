@@ -6,6 +6,9 @@ import { useAuthStore } from '@/stores/auth'
 import AdminDashboard from '@/components/admin/AdminDashboard.vue'
 import AdminProducts from '@/components/admin/AdminProducts.vue'
 import AdminOrders from '@/components/admin/AdminOrders.vue'
+import AdminUsers from '@/components/admin/AdminUsers.vue'
+import AdminChatLogs from '@/components/admin/AdminChatLogs.vue'
+import AdminFaq from '@/components/admin/AdminFaq.vue'
 
 type Module =
   | 'dashboard'
@@ -217,6 +220,18 @@ async function disconnect() {
 
             <AdminOrders
             v-else-if="activeModule === 'orders'"
+            />
+
+            <AdminUsers
+            v-else-if="activeModule === 'users'"
+            />
+
+            <AdminChatLogs
+            v-else-if="activeModule === 'chat'"
+            />
+
+            <AdminFaq
+            v-else-if="activeModule === 'faq'"
             />
 
             <section v-else class="pending-module">
