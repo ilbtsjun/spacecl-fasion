@@ -8,12 +8,12 @@
 import argparse
 import asyncio
 import time
+from collections.abc import Collection
 
 from sqlalchemy.orm import Session
 
-from app.core.options import CANDIDATES_PER_SLOT
 from app.domains.outfit import builder
-from app.domains.product import repository as product_repo
+from app.domains.outfit.service import collect_candidates
 from app.domains.product.service import final_price, genders_for
 from app.domains.user import repository as user_repo
 
@@ -37,6 +37,7 @@ def load_input(
     budget: int,
     include_outer: bool = False,
     gender: str | None = None,
+    exclude_ids: Collection[int] = (),
 ) -> tuple[dict[str, list[dict]], dict]:
     """(슬롯별 후보, 사용자 조건)을 돌려준다. 빌더(outfit/service.build)와 같은 방식으로 후보를 고른다."""
     profile = user_repo.get_profile(db, user_id) if user_id else None
@@ -44,12 +45,12 @@ def load_input(
     gender = gender or (profile.gender if profile else None)
     genders = genders_for(gender)
 
-    candidates: dict[str, list[dict]] = {}
-    for slot, slot_budget in builder.slot_budgets(budget, include_outer).items():
-        products = product_repo.candidates_for_slot(db, slot, int(slot_budget * 1.5), genders)
-        scores = {p.id: builder.score(p, score_ctx, slot_budget) for p in products}
-        picked = builder.pick_candidates(products, scores, CANDIDATES_PER_SLOT)
-        candidates[slot] = [_card(p, scores[p.id]) for p in picked]
+    cands, scores = collect_candidates(
+        db, score_ctx, genders, budget, include_outer, exclude_ids
+    )
+    candidates = {
+        slot: [_card(p, scores[p.id]) for p in products] for slot, products in cands.items()
+    }
 
     # 개인정보(이메일, 닉네임, 연락처, 주소)와 키, 몸무게, 신발 사이즈는 LLM에 보내지 않는다.
     ctx = {
