@@ -8,6 +8,7 @@ import SignupView from '../views/SignupView.vue'
 import { useAuthStore } from '@/stores/auth'
 import MyPageView from '../views/MyPageView.vue'
 import AdminView from '../views/AdminView.vue'
+import AiStylingView from '../views/AiStylingView.vue'
 import ProductDetailView from '../views/ProductDetailView.vue'
 import CartView from '../views/CartView.vue'
 import CheckoutView from '../views/CheckoutView.vue'
@@ -68,6 +69,14 @@ const router = createRouter({
       meta: {
         requiresAuth: true,
         requiresAdmin: true,
+      },
+    },
+    {
+      path: '/ai-styling',
+      name: 'ai-styling',
+      component: AiStylingView,
+      meta: {
+        requiresAuth: true,
       },
     },
     {
