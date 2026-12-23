@@ -101,6 +101,13 @@ async function handleLogin() {
           {{ errorMessage }}
         </p>
 
+        <RouterLink
+          to="/password-reset"
+          class="forgot-password"
+        >
+          비밀번호를 잊으셨나요?
+        </RouterLink>
+
         <button
           type="submit"
           class="login-button"
@@ -307,5 +314,17 @@ async function handleLogin() {
   .login-heading {
     margin-bottom: 36px;
   }
+}
+.forgot-password {
+  align-self: flex-end;
+  margin-top: -10px;
+  font-size: 12px;
+  color: #777;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.forgot-password:hover {
+  color: #111;
 }
 </style>
