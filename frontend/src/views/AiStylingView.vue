@@ -75,6 +75,10 @@ const includeOuter = ref(false)
 
 const result = ref<RecommendResult | null>(null)
 const recommending = ref(false)
+let shownIds: number[] = []
+const savingIndex = ref<number | null>(null)
+const savedIndexes = ref<number[]>([])
+const failedIndex = ref<number | null>(null)
 
 const slotNames: Record<string, string> = {
   TOP: '상의',
@@ -110,8 +114,8 @@ async function fetchProfile() {
   }
 }
 
-async function fetchRecommend() {
-  if (!options.value || recommending.value) return
+async function fetchRecommend(again = false) {
+  if (!options.value || recommending.value || savingIndex.value !== null) return
 
   errorMessage.value = ''
 
@@ -126,7 +130,10 @@ async function fetchRecommend() {
   }
 
   recommending.value = true
-  result.value = null
+  if (!again) {
+    shownIds = []
+    result.value = null
+  }
 
   try {
     const { data } = await http.post<RecommendResult>(
@@ -136,13 +143,18 @@ async function fetchRecommend() {
         occasion: occasion.value,
         includeOuter: includeOuter.value,
         gender: gender.value || null,
+        excludeProductIds: shownIds,
       },
       { timeout: 40000 }
     )
 
     applyResult(data)
   } catch (error) {
-    errorMessage.value = getError(error, '코디를 추천받지 못했습니다. 잠시 후 다시 시도해 주세요.')
+    if (again && isAxiosError(error) && error.response?.status === 400) {
+      errorMessage.value = '더 보여드릴 코디가 없어요. 조건을 바꿔 보세요.'
+    } else {
+      errorMessage.value = getError(error, '코디를 추천받지 못했습니다. 잠시 후 다시 시도해 주세요.')
+    }
   } finally {
     recommending.value = false
   }
@@ -159,6 +171,40 @@ function applyProfile(data: ProfileOut) {
 
 function applyResult(data: RecommendResult) {
   result.value = data
+  const newIds = data.outfits.flatMap(outfit => outfit.items.map(item => item.product.id))
+  shownIds.push(...newIds)
+  shownIds = shownIds.slice(-50)
+  savedIndexes.value = []
+  failedIndex.value = null
+}
+
+async function saveOutfit(outfit: Outfit, index: number) {
+  if (!result.value || savingIndex.value !== null) return
+
+  savingIndex.value = index
+  failedIndex.value = null
+
+  const occasionLabel = options.value?.occasions.find(
+    item => item.code === result.value?.occasion
+  )?.label
+
+  try {
+    await http.post('/outfits', {
+      title: `AI ${occasionLabel} 코디 (${formatPrice(outfit.totalPrice)})`,
+      occasion: result.value.occasion,
+      budget: result.value.budget,
+      items: outfit.items.map(item => ({
+        slot: item.slot,
+        productId: item.product.id,
+      })),
+    })
+
+    savedIndexes.value.push(index)
+  } catch {
+    failedIndex.value = index
+  } finally {
+    savingIndex.value = null
+  }
 }
 
 function getError(error: unknown, fallback: string) {
@@ -220,7 +266,7 @@ onMounted(async () => {
       <form
         v-if="options"
         class="styling-form"
-        @submit.prevent="fetchRecommend"
+        @submit.prevent="fetchRecommend()"
       >
         <div class="form-group">
           <label for="budget">01 — YOUR BUDGET / 예산</label>
@@ -297,7 +343,7 @@ onMounted(async () => {
         <button
           class="primary-button"
           type="submit"
-          :disabled="recommending || !occasion"
+          :disabled="recommending || savingIndex !== null || !occasion"
         >
           {{ recommending ? '코디 구성 중...' : 'AI 추천 받기' }}
           <span>↗</span>
@@ -314,6 +360,15 @@ onMounted(async () => {
         <p v-if="result.source === 'RULE'" class="status-message">
           지금은 AI가 답할 수 없어 기본 추천을 보여드려요.
         </p>
+
+        <button
+          type="button"
+          class="secondary-button"
+          :disabled="recommending || savingIndex !== null"
+          @click="fetchRecommend(true)"
+        >
+          {{ recommending ? '다시 고르는 중...' : '다시 추천받기' }}
+        </button>
 
         <article v-for="(outfit, index) in result.outfits" :key="index" class="outfit">
           <h2>LOOK {{ index + 1 }}</h2>
@@ -337,6 +392,25 @@ onMounted(async () => {
             <span>합계</span>
             <strong>{{ formatPrice(outfit.totalPrice) }}</strong>
           </p>
+
+          <div class="outfit-actions">
+            <button
+              type="button"
+              class="secondary-button"
+              :disabled="recommending || savingIndex !== null || savedIndexes.includes(index)"
+              @click="saveOutfit(outfit, index)"
+            >
+              {{ savingIndex === index ? '저장 중...' : savedIndexes.includes(index) ? '저장됨' : '코디 저장' }}
+            </button>
+
+            <RouterLink v-if="savedIndexes.includes(index)" to="/mypage?tab=outfits">
+              저장한 코디 보기 ↗
+            </RouterLink>
+
+            <p v-if="failedIndex === index" class="error-message" role="alert">
+              저장하지 못했습니다. 다시 시도해 주세요.
+            </p>
+          </div>
         </article>
       </section>
 
@@ -469,6 +543,10 @@ onMounted(async () => {
   margin-top: 40px;
 }
 
+.result-section > .secondary-button {
+  margin-top: 16px;
+}
+
 .outfit {
   margin-top: 20px;
   padding: 24px 18px;
@@ -507,5 +585,20 @@ onMounted(async () => {
 .outfit-total strong {
   font-size: 20px;
   font-weight: 400;
+}
+
+.outfit-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.outfit-actions a:hover {
+  text-decoration: underline;
+}
+
+.outfit-actions .error-message {
+  margin-top: 0;
 }
 </style>
