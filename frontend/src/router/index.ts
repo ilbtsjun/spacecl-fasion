@@ -6,6 +6,7 @@ import LoginView from '../views/LoginView.vue'
 import SignupView from '../views/SignupView.vue'
 import { useAuthStore } from '@/stores/auth'
 import MyPageView from '../views/MyPageView.vue'
+import AdminView from '../views/AdminView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -44,6 +45,15 @@ const router = createRouter({
         requiresAuth: true,
       },
     },
+    {
+      path: '/admin',
+      name: 'admin',
+      component: AdminView,
+      meta: {
+        requiresAuth: true,
+        requiresAdmin: true,
+      },
+    },
   ],
 })
 
@@ -59,6 +69,13 @@ router.beforeEach(async (to) => {
     !auth.isLoggedIn
   ) {
     return { path: '/login' }
+  }
+
+  if (
+    to.meta.requiresAdmin &&
+    !auth.isAdmin
+  ) {
+    return { path: '/' }
   }
 
   if (
