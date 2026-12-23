@@ -7,6 +7,7 @@ import SignupView from '../views/SignupView.vue'
 import { useAuthStore } from '@/stores/auth'
 import MyPageView from '../views/MyPageView.vue'
 import AdminView from '../views/AdminView.vue'
+import AiStylingView from '../views/AiStylingView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -52,6 +53,14 @@ const router = createRouter({
       meta: {
         requiresAuth: true,
         requiresAdmin: true,
+      },
+    },
+    {
+      path: '/ai-styling',
+      name: 'ai-styling',
+      component: AiStylingView,
+      meta: {
+        requiresAuth: true,
       },
     },
   ],
