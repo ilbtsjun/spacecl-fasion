@@ -39,7 +39,11 @@ def create_app() -> FastAPI:
     mimetypes.add_type("image/webp", ".webp")
 
     # 문서 주소도 /api 아래에 두어 Nginx 설정을 단순하게 한다.
-    app = FastAPI(title="CoDI API", docs_url="/api/docs", openapi_url="/api/openapi.json")
+    app = FastAPI(
+        title="CoDI API",
+        docs_url="/api/docs",
+        openapi_url="/api/openapi.json" if settings.API_DOCS else None,
+    )
 
     app.add_middleware(
         CORSMiddleware,
