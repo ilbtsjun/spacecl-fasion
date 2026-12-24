@@ -3,6 +3,7 @@
 답변 흐름:
   1) 의도·조건 추출(규칙 기반)  2) DB에서 근거 조회  3) 근거가 없으면 고정 응답, 있으면 LLM 스트리밍
   4) LLM 실패 시 대체 응답  5) 답변·상품 카드 저장
+  답하지 못한 경우에는 done의 faqs에 대신 물어볼 FAQ 질문을 담는다.
 SSE 이벤트: meta(의도) -> products(선택) -> token(여러 번) -> done. 중간에 끊기면 done의 interrupted로 알린다.
 """
 
@@ -10,6 +11,7 @@ import json
 import logging
 import time
 from collections.abc import AsyncIterator, Callable
+from contextlib import aclosing
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
@@ -17,19 +19,31 @@ from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
 from app.ai import fallback, prompts, retrieval
-from app.ai.intent import Conditions, Intent, classify, extract_conditions
+from app.ai.intent import (
+    Conditions,
+    Intent,
+    classify,
+    extract_conditions,
+    is_follow_up,
+    merge_conditions,
+    previous_search,
+    wants_cheaper,
+    wants_others,
+)
 from app.ai.llm_client import LLMUnavailable, stream_chat
 from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.core.exceptions import not_found
 from app.core.pagination import PageParams
 from app.domains.chat import repository
-from app.domains.chat.models import ChatSession
+from app.domains.chat.models import ChatMessage, ChatSession
 from app.domains.user.models import User
 
 logger = logging.getLogger(__name__)
 
-HISTORY_LIMIT = 10
+HISTORY_LIMIT = 10  # LLM에 보내는 이전 메시지 수
+SEARCH_LIMIT = 40  # 이어 묻는 질문의 조건을 찾아볼 이전 메시지 수
+CODE_MARKERS = ("```", "<svg", "<html", "<script")  # 답변에 나오면 상담을 벗어난 것으로 보고 멈춘다.
 SESSION_TTL = timedelta(days=7)  # 마지막 메시지 이후 이 기간이 지나면 세션이 만료된다.
 
 ROLE_USER = "USER"
@@ -47,6 +61,7 @@ class Turn:
     history: list[dict] = field(default_factory=list)
     products: list[dict] = field(default_factory=list)
     faqs: list[dict] = field(default_factory=list)
+    suggested_faqs: list[str] = field(default_factory=list)
 
 
 def _now() -> datetime:
@@ -112,6 +127,39 @@ def list_messages(db: Session, session_key: str, user: User | None = None) -> li
     ]
 
 
+def _continue_search(
+    db: Session,
+    content: str,
+    conditions: Conditions,
+    recent: list[ChatMessage],
+    default_gender: str | None,
+) -> tuple[Intent, Conditions, list[dict]] | None:
+    """앞 질문에 이어지는 질문의 (의도, 합친 조건, 상품). 이어받을 검색이 없으면 None."""
+    previous = previous_search([m.content for m in recent if m.role == ROLE_USER])
+    if previous is None:
+        return None
+    intent, merged = previous[0], merge_conditions(previous[1], conditions)
+    merged.gender = merged.gender or default_gender
+
+    shown = repository.product_ids_by_message(db, [m.id for m in recent])
+    last_ids = shown[max(shown)] if shown else []
+    cards = retrieval.get_product_cards(db, last_ids)
+    cheaper, others = wants_cheaper(content), wants_others(content)
+    if cards and conditions.is_empty() and not cheaper and not others:
+        return intent, merged, [cards[pid] for pid in last_ids if pid in cards]
+
+    if cards and cheaper:
+        prices = [card["finalPrice"] for card in cards.values()]
+        is_outfit = intent is Intent.RECOMMEND and merged.category is None
+        merged.min_price = None
+        merged.max_price = (sum(prices) if is_outfit else min(prices)) - 1
+    exclude_ids = [pid for ids in shown.values() for pid in ids] if others else []
+    products = retrieval.search_products(
+        db, merged, outfit=intent is Intent.RECOMMEND, exclude_ids=exclude_ids
+    )
+    return intent, merged, products
+
+
 def prepare_turn(
     db: Session, session_key: str, content: str, user: User | None = None
 ) -> Turn:
@@ -119,26 +167,32 @@ def prepare_turn(
     session = _get_active_session(db, session_key, user)
 
     # 이번 질문을 저장하기 전에 이전 대화를 읽는다.
-    history = [
-        {"role": m.role.lower(), "content": m.content}
-        for m in repository.recent_messages(db, session.id, HISTORY_LIMIT)
-    ]
+    recent = repository.recent_messages(db, session.id, SEARCH_LIMIT)
+    history = [{"role": m.role.lower(), "content": m.content} for m in recent[-HISTORY_LIMIT:]]
 
     conditions = extract_conditions(content)
-    # 질문에 성별이 없으면 회원 프로필의 성별을 쓴다.
-    if conditions.gender is None and user is not None and user.profile is not None:
-        if user.profile.gender in ("M", "F"):
-            conditions.gender = user.profile.gender
     intent = classify(content, conditions)
+    # 질문에 성별이 없으면 회원 프로필의 성별을 쓴다.
+    profile = user.profile if user is not None else None
+    profile_gender = profile.gender if profile is not None and profile.gender in ("M", "F") else None
 
+    faqs = retrieval.search_faqs(db, content)
     products: list[dict] = []
-    faqs: list[dict] = []
-    if intent in (Intent.RECOMMEND, Intent.PRODUCT):
-        products = retrieval.search_products(
-            db, conditions, outfit=intent is Intent.RECOMMEND
-        )
-    elif intent is Intent.POLICY:
-        faqs = retrieval.search_faqs(db, content)
+    if any(f["question"] == content for f in faqs):
+        intent = Intent.POLICY
+    elif is_follow_up(content, conditions, intent) and (
+        found := _continue_search(db, content, conditions, recent, profile_gender)
+    ):
+        intent, conditions, products = found
+    elif intent in (Intent.RECOMMEND, Intent.PRODUCT):
+        if conditions.gender is None and profile_gender:
+            conditions.gender = profile_gender
+        products = retrieval.search_products(db, conditions, outfit=intent is Intent.RECOMMEND)
+    elif intent is Intent.OTHER and faqs:
+        intent = Intent.POLICY
+    if intent is not Intent.POLICY:
+        faqs = []
+    suggested_faqs = [q for q in retrieval.suggest_faqs(db, 4) if q != content][:3]
 
     repository.add_message(db, session.id, ROLE_USER, content)
     now = _now()
@@ -146,7 +200,9 @@ def prepare_turn(
     session.expires_at = now + SESSION_TTL
     db.commit()
 
-    return Turn(session.id, content, intent, conditions, history, products, faqs)
+    return Turn(
+        session.id, content, intent, conditions, history, products, faqs, suggested_faqs
+    )
 
 
 def _sse(event: str, data: dict) -> str:
@@ -190,6 +246,7 @@ async def stream_turn(
     parts: list[str] = []
     interrupted = False
     is_failed = False
+    unanswered = False
     model_name: str | None = None
     latency_ms: int | None = None
     saved = False
@@ -206,6 +263,7 @@ async def stream_turn(
             turn.intent, has_products=bool(turn.products), has_faqs=bool(turn.faqs)
         )
         if fixed is not None:
+            unanswered = turn.intent is not Intent.GREETING
             parts.append(fixed)
             yield _sse("token", {"text": fixed})
         else:
@@ -214,19 +272,27 @@ async def stream_turn(
             )
             started = time.perf_counter()
             try:
-                async for token in stream_chat(messages):
-                    parts.append(token)
-                    yield _sse("token", {"text": token})
-                model_name = settings.LLM_MODEL
+                async with aclosing(stream_chat(messages)) as tokens:
+                    async for token in tokens:
+                        if any(marker in "".join(parts) + token for marker in CODE_MARKERS):
+                            token = f"\n\n{fallback.OFF_TOPIC}"
+                            unanswered = True
+                        parts.append(token)
+                        yield _sse("token", {"text": token})
+                        if unanswered:
+                            break
+                model_name = settings.ANTHROPIC_MODEL
                 latency_ms = int((time.perf_counter() - started) * 1000)
             except LLMUnavailable as exc:
                 logger.warning("LLM을 사용할 수 없어 대체 응답을 보냅니다: %s", exc)
                 is_failed = True
                 if parts:
                     interrupted = True  # 이미 보낸 앞부분은 그대로 두고 끝낸다.
-                    model_name = settings.LLM_MODEL
+                    model_name = settings.ANTHROPIC_MODEL
                 else:
-                    text = fallback.llm_unavailable_reply(has_products=bool(turn.products))
+                    text = fallback.llm_unavailable_reply(
+                        has_products=bool(turn.products), faqs=turn.faqs
+                    )
                     parts.append(text)
                     yield _sse("token", {"text": text})
 
@@ -236,7 +302,12 @@ async def stream_turn(
         saved = True
         yield _sse(
             "done",
-            {"messageId": message_id, "intent": turn.intent.value, "interrupted": interrupted},
+            {
+                "messageId": message_id,
+                "intent": turn.intent.value,
+                "interrupted": interrupted,
+                "faqs": turn.suggested_faqs if unanswered or is_failed else [],
+            },
         )
     finally:
         # 사용자가 연결을 끊어 중간에 멈춘 경우에도 지금까지의 답변은 남긴다.

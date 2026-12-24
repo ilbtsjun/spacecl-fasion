@@ -18,6 +18,7 @@ interface ChatMessage {
   role: 'USER' | 'ASSISTANT'
   content: string
   products?: ChatProduct[]
+  faqs?: string[]
 }
 
 interface ChatSession {
@@ -64,6 +65,8 @@ async function sendMessage() {
         answer.content += data.text
       } else if (name === 'products') {
         answer.products = data.items
+      } else if (name === 'done') {
+        answer.faqs = data.faqs
       }
     })
   } catch (error) {
@@ -81,6 +84,11 @@ async function sendMessage() {
   } finally {
     sending.value = false
   }
+}
+
+function askFaq(question: string) {
+  input.value = question
+  sendMessage()
 }
 
 async function openChat() {
@@ -220,6 +228,18 @@ onMounted(() => {
                   :image-url="product.thumbnailUrl ?? undefined"
                 />
               </RouterLink>
+            </div>
+
+            <div v-if="message.faqs?.length" class="chat-faqs">
+              <button
+                v-for="question in message.faqs"
+                :key="question"
+                type="button"
+                :disabled="sending"
+                @click="askFaq(question)"
+              >
+                {{ question }}
+              </button>
             </div>
           </template>
         </div>
@@ -402,6 +422,30 @@ onMounted(() => {
   flex: 0 0 130px;
   color: inherit;
   text-decoration: none;
+}
+
+.chat-faqs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chat-faqs button {
+  padding: 8px 12px;
+  border: 1px solid #999;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.chat-faqs button:hover:not(:disabled) {
+  background: #F4F5F7;
+}
+
+.chat-faqs button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .chat-error {
