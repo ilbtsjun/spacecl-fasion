@@ -1,5 +1,6 @@
 
 <script setup lang="ts">
+import AccountWithdrawal from '@/components/AccountWithdrawal.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { isAxiosError } from 'axios'
@@ -593,6 +594,7 @@ onMounted(async () => {
               <span>↗</span>
             </button>
           </form>
+          
 
           <div v-else>
             <p class="error-message">{{ errorMessage }}</p>
@@ -604,6 +606,7 @@ onMounted(async () => {
               RETRY ↗
             </button>
           </div>
+          <AccountWithdrawal v-if="user && !loading" />
         </template>
 
         <!-- STYLE PROFILE -->
