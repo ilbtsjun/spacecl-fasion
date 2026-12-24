@@ -35,7 +35,7 @@ logger = logging.getLogger(__name__)
 
 PICK_COUNT = 3
 POOL_SIZE = 3
-LLM_TIMEOUT = 20.0  # 초. LLM 호출 전체 한도(CPU만 있는 PC의 1.7b로 실측 후 조정)
+LLM_TIMEOUT = 20.0  # 초. LLM 호출 전체 한도
 MAX_TOKENS = 250  # 번호 + 이유 한 문장 JSON. 모자라면 끊겨서 규칙으로 대체된다
 REASON_MIN, REASON_MAX = 10, 200
 NAME_MAX = 24
@@ -155,6 +155,7 @@ SYSTEM_PROMPT = """당신은 패션 쇼핑몰 'CoDI'의 코디 추천 도우미�
 규칙:
 - 이유는 한국어 존댓말 한 문장(60자 안팎)입니다. 고른 세트의 [기본 설명]을 바탕으로 자연스럽게 쓰세요.
 - 고른 세트에 적힌 상품, 가격, 스타일, 색상과 [사용자 정보]만 근거로 쓰세요. 없는 색, 상품, 가격을 지어내지 마세요.
+- 이유에 '세트 1' 같은 세트 번호를 쓰지 마세요. 화면에는 번호가 나오지 않습니다.
 - 설명이나 코드블록 없이 아래 JSON 한 개만 출력하세요.
 {"best":번호,"reason":"이유"}"""
 
@@ -340,7 +341,7 @@ async def _ask_llm(messages: list[dict], timeout: float) -> str:
     async def run() -> str:
         parts: list[str] = []
         async for token in llm_client.stream_chat(
-            messages, temperature=0.3, max_tokens=MAX_TOKENS, first_token_timeout=timeout
+            messages, max_tokens=MAX_TOKENS, first_token_timeout=timeout
         ):
             parts.append(token)
         return "".join(parts)

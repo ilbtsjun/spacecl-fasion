@@ -29,15 +29,15 @@ assert set(COLOR_KO) == STANDARD_COLORS
 # 키는 소문자·공백 제거 형태
 COLOR_ALIASES: dict[str, str] = {
     # BLACK
-    "검정": "BLACK", "검정색": "BLACK", "검은색": "BLACK", "블랙": "BLACK",
+    "검정": "BLACK", "검정색": "BLACK", "검은색": "BLACK", "검은": "BLACK", "블랙": "BLACK",
     # WHITE
-    "흰색": "WHITE", "하양": "WHITE", "하얀색": "WHITE", "화이트": "WHITE",
+    "흰색": "WHITE", "하양": "WHITE", "하얀색": "WHITE", "하얀": "WHITE", "화이트": "WHITE",
     # GRAY
     "회색": "GRAY", "그레이": "GRAY", "grey": "GRAY", "차콜": "GRAY", "charcoal": "GRAY",
     # NAVY
     "남색": "NAVY", "네이비": "NAVY",
     # BLUE
-    "파랑": "BLUE", "파란색": "BLUE", "블루": "BLUE", "청색": "BLUE",
+    "파랑": "BLUE", "파란색": "BLUE", "파란": "BLUE", "블루": "BLUE", "청색": "BLUE",
     # SKYBLUE
     "하늘색": "SKYBLUE", "스카이블루": "SKYBLUE", "연청": "SKYBLUE",
     # BEIGE
@@ -49,11 +49,11 @@ COLOR_ALIASES: dict[str, str] = {
     # GREEN
     "초록": "GREEN", "초록색": "GREEN", "녹색": "GREEN", "그린": "GREEN",
     # RED
-    "빨강": "RED", "빨간색": "RED", "레드": "RED", "버건디": "RED", "burgundy": "RED",
+    "빨강": "RED", "빨간색": "RED", "빨간": "RED", "레드": "RED", "버건디": "RED", "burgundy": "RED",
     # PINK
     "분홍": "PINK", "분홍색": "PINK", "핑크": "PINK",
     # YELLOW
-    "노랑": "YELLOW", "노란색": "YELLOW", "옐로우": "YELLOW", "옐로": "YELLOW",
+    "노랑": "YELLOW", "노란색": "YELLOW", "노란": "YELLOW", "옐로우": "YELLOW", "옐로": "YELLOW",
     # PURPLE
     "보라": "PURPLE", "보라색": "PURPLE", "퍼플": "PURPLE",
     # ORANGE
