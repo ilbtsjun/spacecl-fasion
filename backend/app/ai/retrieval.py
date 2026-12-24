@@ -53,6 +53,7 @@ def _candidates(
     slot: str | None,
     max_price: int | None,
     min_price: int | None,
+    exclude_ids: list[int],
 ) -> list[Product]:
     """조건에 맞는 판매 중이고 재고가 있는 상품 후보(최신순)."""
     price = func.coalesce(Product.sale_price, Product.price)
@@ -61,7 +62,7 @@ def _candidates(
         select(Product)
         .join(Category, Category.id == Product.category_id)
         .outerjoin(parent, parent.id == Category.parent_id)
-        .where(Product.status == "ON_SALE")
+        .where(Product.status == "ON_SALE", Product.id.not_in(exclude_ids))
         .options(selectinload(Product.category), selectinload(Product.style_tags))
     )
 
@@ -88,6 +89,8 @@ def _candidates(
             like = f"%{word}%"
             conds += [Product.name.ilike(like), Product.brand.ilike(like), Category.name.ilike(like)]
         stmt = stmt.where(or_(*conds))
+        if c.keyword == "셔츠":
+            stmt = stmt.where(Category.name != "티셔츠")
 
     if c.season in SEASON_EXCLUDE_CATEGORIES:
         stmt = stmt.where(Category.name.not_in(SEASON_EXCLUDE_CATEGORIES[c.season]))
@@ -122,7 +125,12 @@ def _rank(products: list[Product], c: Conditions) -> list[Product]:
 
 
 def search_products(
-    db: Session, c: Conditions, limit: int = 5, *, outfit: bool = False
+    db: Session,
+    c: Conditions,
+    limit: int = 5,
+    *,
+    outfit: bool = False,
+    exclude_ids: list[int] | None = None,
 ) -> list[dict]:
     """조건에 맞는 상품 카드. 항상 DB에 있는 ON_SALE·재고 있는 상품만 돌려준다.
 
@@ -132,6 +140,7 @@ def search_products(
     계절은 상품 테이블에 대응 컬럼이 없어, 어울리지 않는 카테고리를 빼는 데만 쓴다(겨울 샌들, 여름 니트 등).
     """
     slot = SLOT_BY_CATEGORY.get(c.category or "")
+    exclude_ids = exclude_ids or []
 
     if outfit and slot is None and not c.keyword:
         with_outer = c.season in ("가을", "겨울")
@@ -140,14 +149,20 @@ def search_products(
         for slot_name, ratio in ratios.items():
             cap = int(c.max_price * ratio) if c.max_price is not None else None
             ranked = _rank(
-                _candidates(db, c, slot=slot_name, max_price=cap, min_price=None), c
+                _candidates(
+                    db, c, slot=slot_name, max_price=cap, min_price=None, exclude_ids=exclude_ids
+                ),
+                c,
             )
             if ranked:
                 picked.append(ranked[0])
         return [_card(p) for p in picked]
 
     ranked = _rank(
-        _candidates(db, c, slot=slot, max_price=c.max_price, min_price=c.min_price), c
+        _candidates(
+            db, c, slot=slot, max_price=c.max_price, min_price=c.min_price, exclude_ids=exclude_ids
+        ),
+        c,
     )
     return [_card(p) for p in ranked[:limit]]
 
@@ -208,6 +223,26 @@ def _faq_score(terms: set[str], faq: dict, query: str = "") -> int:
     return score
 
 
+def _active_faqs(db: Session) -> list[dict]:
+    try:
+        rows = db.execute(
+            text("SELECT question, answer, keywords, category FROM faqs WHERE is_active = true ORDER BY id")
+        ).mappings().all()
+    except (ProgrammingError, OperationalError):
+        db.rollback()  # PostgreSQL은 실패한 쿼리 뒤에 롤백해야 같은 세션을 계속 쓸 수 있다.
+        logger.warning("FAQ 조회 실패: faqs 테이블이 없거나 컬럼이 다릅니다.", exc_info=True)
+        return []
+    return [dict(row) for row in rows]
+
+
+def suggest_faqs(db: Session, limit: int = 3) -> list[str]:
+    """답하지 못했을 때 대신 보여 줄 질문. 분류마다 첫 번째 FAQ를 하나씩 고른다."""
+    first_by_category: dict[str, str] = {}
+    for faq in _active_faqs(db):
+        first_by_category.setdefault(faq["category"], faq["question"])
+    return list(first_by_category.values())[:limit]
+
+
 def search_faqs(db: Session, query: str, limit: int = 3) -> list[dict]:
     """질문과 가장 관련 있는 FAQ(키워드 점수). 나중에 pgvector 검색으로 바꿀 수 있다.
 
@@ -216,16 +251,7 @@ def search_faqs(db: Session, query: str, limit: int = 3) -> list[dict]:
     terms = _query_terms(query)
     if not terms and not query.strip():
         return []
-    try:
-        rows = db.execute(
-            text("SELECT question, answer, keywords FROM faqs WHERE is_active = true ORDER BY id")
-        ).mappings().all()
-    except (ProgrammingError, OperationalError):
-        db.rollback()  # PostgreSQL은 실패한 쿼리 뒤에 롤백해야 같은 세션을 계속 쓸 수 있다.
-        logger.warning("FAQ 조회 실패: faqs 테이블이 없거나 컬럼이 다릅니다.", exc_info=True)
-        return []
-
-    scored = [(_faq_score(terms, dict(row), query), dict(row)) for row in rows]
+    scored = [(_faq_score(terms, faq, query), faq) for faq in _active_faqs(db)]
     scored = [item for item in scored if item[0] >= 2]
     scored.sort(key=lambda item: -item[0])
     return [{"question": f["question"], "answer": f["answer"]} for _, f in scored[:limit]]

@@ -22,9 +22,9 @@ class Settings(BaseSettings):
     # .env에서는 "http://a,http://b" 같은 쉼표 구분 문자열도 허용한다.
     CORS_ORIGINS: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
 
-    # LLM (모델·실행 도구 미정, OpenAI 호환 API 기준. 비어 있으면 챗봇은 대체 응답)
-    LLM_BASE_URL: str = ""
-    LLM_MODEL: str = ""
+    # Claude API (키가 비어 있으면 챗봇은 대체 응답, 코디 추천은 규칙 결과)
+    ANTHROPIC_API_KEY: str = ""
+    ANTHROPIC_MODEL: str = "claude-haiku-5-5"
     LLM_TIMEOUT: int = 60  # 초
     LLM_FIRST_TOKEN_TIMEOUT: int = 10  # 초, 첫 토큰이 이 안에 없으면 대체 응답
 
