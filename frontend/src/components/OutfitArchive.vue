@@ -1,8 +1,9 @@
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { isAxiosError } from 'axios'
 import { http } from '@/api/http'
+import { useRouter } from 'vue-router'
 
 interface Product {
   id: number
@@ -238,6 +239,180 @@ async function changePage(next: number) {
     behavior: 'smooth',
   })
 }
+
+
+const router = useRouter()
+
+interface PurchaseOption {
+  id: number
+  color: string
+  size: string
+  stock: number
+  extraPrice: number
+  soldOut: boolean
+}
+
+interface PurchaseProduct {
+  id: number
+  finalPrice: number
+  status: string
+  options: PurchaseOption[]
+}
+
+const purchaseProducts = ref<Record<number, PurchaseProduct>>({})
+const selectedColors = ref<Record<number, string>>({})
+const selectedOptions = ref<Record<number, number>>({})
+
+const optionsLoading = ref(false)
+const addingToCart = ref(false)
+const cartError = ref('')
+
+let optionsRequest = 0
+
+async function loadPurchaseOptions() {
+  const request = ++optionsRequest
+
+  purchaseProducts.value = {}
+  selectedColors.value = {}
+  selectedOptions.value = {}
+  cartError.value = ''
+  optionsLoading.value = false
+
+  const current = detail.value
+  if (!current) return
+
+  optionsLoading.value = true
+
+  try {
+    const products = await Promise.all(
+      current.items.map(async (item) => {
+        const { data } = await http.get<PurchaseProduct>(
+          `/products/${item.product.id}`
+        )
+        return data
+      })
+    )
+
+    if (request !== optionsRequest) return
+
+    purchaseProducts.value = Object.fromEntries(
+      products.map(product => [product.id, product])
+    )
+  } catch (error) {
+    if (request === optionsRequest) {
+      cartError.value = getError(
+        error,
+        '상품 옵션을 불러오지 못했습니다.'
+      )
+    }
+  } finally {
+    if (request === optionsRequest) {
+      optionsLoading.value = false
+    }
+  }
+}
+
+function availableOptions(productId: number) {
+  const product = purchaseProducts.value[productId]
+
+  if (!product || product.status !== 'ON_SALE') {
+    return []
+  }
+
+  return product.options.filter(
+    option => !option.soldOut && option.stock > 0
+  )
+}
+
+function availableColors(productId: number) {
+  return [...new Set(
+    availableOptions(productId).map(option => option.color)
+  )]
+}
+
+function availableSizes(productId: number) {
+  return availableOptions(productId).filter(
+    option => option.color === selectedColors.value[productId]
+  )
+}
+
+function changeColor(productId: number) {
+  delete selectedOptions.value[productId]
+  cartError.value = ''
+}
+
+function getSelectedOption(productId: number) {
+  return availableSizes(productId).find(
+    option => option.id === selectedOptions.value[productId]
+  )
+}
+
+function itemPrice(productId: number, fallback: number) {
+  const basePrice =
+    purchaseProducts.value[productId]?.finalPrice ?? fallback
+
+  return basePrice +
+    (getSelectedOption(productId)?.extraPrice ?? 0)
+}
+
+const configuredCount = computed(() =>
+  detail.value?.items.filter(
+    item => getSelectedOption(item.product.id)
+  ).length ?? 0
+)
+
+const purchaseTotal = computed(() =>
+  detail.value?.items.reduce(
+    (sum, item) => sum + itemPrice(
+      item.product.id,
+      item.product.finalPrice
+    ),
+    0
+  ) ?? 0
+)
+
+const configurationProgress = computed(() => {
+  const count = detail.value?.items.length ?? 0
+  return count ? configuredCount.value / count * 100 : 0
+})
+
+const canAddOutfit = computed(() =>
+  !!detail.value?.items.length &&
+  configuredCount.value === detail.value.items.length &&
+  !optionsLoading.value &&
+  !addingToCart.value &&
+  !deleting.value
+)
+
+async function addOutfitToCart() {
+  if (!detail.value || !canAddOutfit.value) return
+
+  const outfitId = detail.value.id
+
+  const optionIds = detail.value.items.map(
+    item => getSelectedOption(item.product.id)!.id
+  )
+
+  addingToCart.value = true
+  cartError.value = ''
+
+  try {
+    await http.post(`/cart/outfits/${outfitId}`, {
+      optionIds,
+    })
+
+    await router.push('/cart')
+  } catch (error) {
+    cartError.value = getError(
+      error,
+      '장바구니에 담지 못했습니다.'
+    )
+  } finally {
+    addingToCart.value = false
+  }
+}
+
+watch(detail, loadPurchaseOptions)
 
 onMounted(fetchOutfits)
 </script>
@@ -546,52 +721,241 @@ onMounted(fetchOutfits)
           </span>
         </div>
 
-        <div class="component-grid">
+        
+        <div class="assembly-system">
 
-          <article
-            v-for="item in detail.items"
+        <div class="assembly-header">
+            <span>CoDI* / CONFIGURATION UNIT</span>
+            <span>SYS.04</span>
+        </div>
+
+        <h2>ASSEMBLE.</h2>
+
+        <p class="assembly-subtitle">
+            PERSONAL ARCHIVE / OUTFIT CONFIGURATION
+        </p>
+
+        <p v-if="optionsLoading" class="assembly-message">
+            LOADING PRODUCT OPTIONS...
+        </p>
+
+        <div class="assembly-grid">
+
+            <article
+            v-for="(item, index) in detail.items"
             :key="item.slot"
-            class="component-card"
-          >
-
-            <div class="card-header">
-              <span>{{ item.slot }}</span>
-
-              <span>
-                {{ slotNames[item.slot] || item.slot }}
-              </span>
+            class="outfit-module"
+            >
+            <div class="module-header">
+                <span>
+                MODULE {{ String(index + 1).padStart(2, '0') }}
+                </span>
+                <span>{{ item.slot }}</span>
             </div>
 
-            <div class="component-image">
-
-              <img
+            <div class="module-image">
+                <img
                 v-if="item.product.thumbnailUrl"
                 :src="item.product.thumbnailUrl"
                 :alt="item.product.name"
                 @error="item.product.thumbnailUrl = null"
-              />
-
-              <span v-else>NO IMAGE</span>
-
+                />
+                <span v-else>NO IMAGE</span>
             </div>
 
-            <div class="component-info">
-
-              <span class="micro-label">
-                {{ item.product.brand }}
-              </span>
-
-              <h4>{{ item.product.name }}</h4>
-
-              <strong>
-                {{ formatPrice(item.product.finalPrice) }}
-              </strong>
-
+            <div class="module-product">
+                <small>{{ item.product.brand }}</small>
+                <h4>{{ item.product.name }}</h4>
+                <p>
+                {{ formatPrice(
+                    itemPrice(
+                    item.product.id,
+                    item.product.finalPrice
+                    )
+                ) }}
+                </p>
             </div>
 
-          </article>
+            <div class="module-option">
+                <label :for="'color-' + item.product.id">
+                COLOR
+                </label>
+
+                <select
+                :id="'color-' + item.product.id"
+                v-model="selectedColors[item.product.id]"
+                :disabled="
+                    optionsLoading ||
+                    addingToCart ||
+                    deleting ||
+                    !availableColors(item.product.id).length
+                "
+                @change="changeColor(item.product.id)"
+                >
+                <option disabled value="">
+                    SELECT +
+                </option>
+
+                <option
+                    v-for="color in availableColors(item.product.id)"
+                    :key="color"
+                    :value="color"
+                >
+                    {{ color }}
+                </option>
+                </select>
+            </div>
+
+            <div class="module-option">
+                <label :for="'size-' + item.product.id">
+                SIZE
+                </label>
+
+                <select
+                :id="'size-' + item.product.id"
+                v-model="selectedOptions[item.product.id]"
+                :disabled="
+                    optionsLoading ||
+                    addingToCart ||
+                    deleting ||
+                    !selectedColors[item.product.id]
+                "
+                >
+                <option disabled :value="undefined">
+                    SELECT +
+                </option>
+
+                <option
+                    v-for="option in availableSizes(item.product.id)"
+                    :key="option.id"
+                    :value="option.id"
+                >
+                    {{ option.size }}
+                    {{ option.extraPrice
+                    ? '(+' + formatPrice(option.extraPrice) + ')'
+                    : '' }}
+                </option>
+                </select>
+            </div>
+
+            <p
+                v-if="getSelectedOption(item.product.id)"
+                class="module-status"
+            >
+                CONFIGURED /
+                재고 {{ getSelectedOption(item.product.id)?.stock }}개
+            </p>
+
+            <p
+                v-else-if="
+                !optionsLoading &&
+                purchaseProducts[item.product.id] &&
+                !availableOptions(item.product.id).length
+                "
+                class="module-status"
+            >
+                UNAVAILABLE / 구매 불가
+            </p>
+
+            <p v-else class="module-status">
+                PENDING / 옵션 선택 필요
+            </p>
+
+            </article>
+
+            <article class="outfit-module summary-module">
+
+            <div class="module-header">
+                <span>
+                MODULE
+                {{ String(detail.items.length + 1).padStart(2, '0') }}
+                </span>
+                <span>SUMMARY</span>
+            </div>
+
+            <svg
+                class="summary-diagram"
+                viewBox="0 0 180 130"
+                aria-hidden="true"
+            >
+                <g fill="none" stroke="#858B94" stroke-width=".7">
+                <circle cx="90" cy="65" r="49"/>
+                <circle cx="90" cy="65" r="36"/>
+                <circle cx="90" cy="65" r="25"/>
+                <rect x="54" y="29" width="72" height="72"/>
+                <path
+                    d="M90 16 L139 65 L90 114 L41 65 Z
+                    M0 65 H180 M90 0 V130"
+                />
+                </g>
+
+                <circle
+                cx="90"
+                cy="65"
+                r="49"
+                fill="none"
+                stroke="#15171A"
+                stroke-width="2"
+                stroke-dasharray="308"
+                :stroke-dashoffset="
+                    308 * (1 - configurationProgress / 100)
+                "
+                transform="rotate(-90 90 65)"
+                />
+
+                <circle cx="90" cy="65" r="3" fill="#15171A"/>
+            </svg>
+
+            <div class="module-header">
+                <span>
+                {{ configuredCount }} /
+                {{ detail.items.length }} CONFIGURED
+                </span>
+            </div>
+
+            <div class="configuration-track">
+                <div
+                :style="{ width: configurationProgress + '%' }"
+                />
+            </div>
+
+            <div class="summary-price">
+                <span>TOTAL VALUE</span>
+                <strong>{{ formatPrice(purchaseTotal) }}</strong>
+            </div>
+
+            <button
+                type="button"
+                class="assembly-cart-button"
+                :disabled="!canAddOutfit"
+                @click="addOutfitToCart"
+            >
+                {{ addingToCart ? 'PROCESSING...' : 'ADD TO CART' }}
+                <span>↗</span>
+            </button>
+
+            <p class="module-status">
+                모든 상품의 옵션을 선택해 주세요.
+            </p>
+
+            </article>
 
         </div>
+
+        <div v-if="cartError" class="assembly-error" role="alert">
+            {{ cartError }}
+
+            <button
+            v-if="!addingToCart"
+            type="button"
+            @click="loadPurchaseOptions"
+            >
+            [ REFRESH OPTIONS ]
+            </button>
+        </div>
+
+        </div>
+
 
         <div class="section-label budget-label">
           <span>02 / BUDGET ANALYSIS</span>
@@ -610,18 +974,14 @@ onMounted(fetchOutfits)
           <div class="budget-row">
             <span>TOTAL VALUE / 총 상품 금액</span>
             <strong>
-              {{ formatPrice(detail.totalPrice) }}
+              {{ formatPrice(purchaseTotal) }}
             </strong>
           </div>
 
           <div class="budget-row remaining">
             <span>REMAINING / 남은 예산</span>
             <strong>
-              {{
-                formatPrice(
-                  detail.budget - detail.totalPrice
-                )
-              }}
+              {{ formatPrice(detail.budget - purchaseTotal) }}
             </strong>
           </div>
 
@@ -647,7 +1007,7 @@ onMounted(fetchOutfits)
         <button
           type="button"
           class="delete-button"
-          :disabled="deleting"
+          :disabled="deleting || addingToCart"
           @click="deleteOutfit(detail.id)"
         >
           {{
@@ -660,7 +1020,7 @@ onMounted(fetchOutfits)
         <button
           type="button"
           class="primary-button return-button"
-          :disabled="deleting"
+          :disabled="deleting || addingToCart"
           @click="closeDetail"
         >
           <span>← BACK TO ARCHIVE</span>
@@ -1174,4 +1534,273 @@ onMounted(fetchOutfits)
     transition: none;
   }
 }
+
+.assembly-system {
+  background: #c5cad1;
+  color: #15171a;
+  padding: 28px;
+  margin-bottom: 28px;
+}
+
+.assembly-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #858b94;
+  color: #454950;
+  font-size: 10px;
+  letter-spacing: 1.5px;
+}
+
+.assembly-system h2 {
+  margin: 24px 0 8px;
+  font-size: clamp(36px, 6vw, 68px);
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  line-height: 1;
+}
+
+.assembly-subtitle {
+  margin: 0 0 28px;
+  color: #454950;
+  font-size: 10px;
+  letter-spacing: 1.5px;
+}
+
+.assembly-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.outfit-module {
+  min-width: 0;
+  padding: 20px;
+  background: #e5e8ec;
+  border: 1px solid #a9adb4;
+  display: flex;
+  flex-direction: column;
+  transition:
+    background-color 0.3s ease,
+    border-color 0.3s ease;
+}
+
+/* 마우스 오버 효과 */
+.outfit-module:hover,
+.outfit-module:focus-within {
+  background: #b2b8c1;
+  border-color: #626871;
+}
+
+.module-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10px;
+  letter-spacing: 1px;
+  color: #454950;
+}
+
+.module-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  margin: 18px 0;
+}
+
+.module-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.module-image > span {
+  font-size: 10px;
+  color: #626871;
+}
+
+.module-product {
+  flex: 1;
+}
+
+.module-product small {
+  font-size: 10px;
+  color: #454950;
+  letter-spacing: 1px;
+}
+
+.module-product h4 {
+  margin: 8px 0;
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.module-product p {
+  margin: 0 0 20px;
+  font-size: 14px;
+}
+
+.module-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  border-top: 1px solid #a9adb4;
+}
+
+.module-option label {
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+
+.module-option select {
+  width: 65%;
+  min-width: 0;
+  padding: 10px 4px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: #15171a;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.module-option select:disabled {
+  color: #626871;
+  cursor: not-allowed;
+}
+
+.module-status {
+  margin: 14px 0 0;
+  font-size: 10px;
+  color: #454950;
+  line-height: 1.6;
+}
+
+.summary-module {
+  background: #dfe3e8;
+  justify-content: space-between;
+}
+
+.summary-module:hover,
+.summary-module:focus-within {
+  background: #b2b8c1;
+  border-color: #626871;
+}
+
+.summary-diagram {
+  display: block;
+  width: 100%;
+  max-width: 260px;
+  margin: 24px auto;
+}
+
+.configuration-track {
+  height: 3px;
+  margin: 14px 0 20px;
+  background: #a9adb4;
+}
+
+.configuration-track > div {
+  height: 100%;
+  background: #181b20;
+  transition: width 0.3s ease;
+}
+
+.summary-price {
+  padding: 18px 0;
+  border-top: 1px solid #a9adb4;
+}
+
+.summary-price span {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  color: #454950;
+}
+
+.summary-price strong {
+  display: block;
+  margin-top: 10px;
+  font-size: clamp(22px, 3vw, 34px);
+  font-weight: 500;
+  letter-spacing: -1px;
+}
+
+.assembly-cart-button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px;
+  border: 1px solid #181b20;
+  border-radius: 0;
+  background: #181b20;
+  color: #f4f5f7;
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  cursor: pointer;
+  transition: background-color 0.3s ease;
+}
+
+.assembly-cart-button:hover:not(:disabled) {
+  background: #454950;
+}
+
+.assembly-cart-button:disabled {
+  background: #a9adb4;
+  border-color: #a9adb4;
+  color: #454950;
+  cursor: not-allowed;
+}
+
+.assembly-message,
+.assembly-error {
+  padding: 14px;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.assembly-error {
+  color: #922b2b;
+  background: #e5e8ec;
+  margin-top: 14px;
+}
+
+.assembly-error button {
+  display: block;
+  margin-top: 10px;
+  padding: 6px 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+@media (max-width: 600px) {
+  .assembly-system {
+    padding: 16px;
+  }
+
+  .assembly-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .outfit-module {
+    padding: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .outfit-module,
+  .configuration-track > div,
+  .assembly-cart-button {
+    transition: none;
+  }
+}
+
 </style>
