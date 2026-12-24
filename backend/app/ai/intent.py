@@ -1,7 +1,7 @@
 """질문 의도 분류와 조건 추출. 규칙 기반이라 LLM 없이도 항상 같은 결과가 나온다. 담당: AI."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 
 from app.core.colors import COLOR_ALIASES, STANDARD_COLORS
@@ -94,7 +94,8 @@ POLICY_KEYWORDS = (
     "적립", "포인트", "회원", "등급", "고객센터", "사이즈표", "세탁", "AS", "a/s",
 )
 RECOMMEND_KEYWORDS = ("추천", "코디", "어울리", "뭐 입", "뭘 입", "입을", "골라", "스타일링", "조합")
-PRODUCT_KEYWORDS = ("가격", "얼마", "재고", "품절", "색상", "컬러", "소재", "사이즈", "있나요", "있어요", "있어?")
+PRODUCT_KEYWORDS = ("가격", "얼마", "재고", "품절", "색상", "컬러", "소재", "사이즈", "있나요", "있어요", "있어?",
+                    "옷", "상품", "제품", "브랜드", "신상", "세일", "할인")
 
 _GREETING_RE = re.compile(r"^\s*(안녕|하이|헬로|hello|hi|반가)", re.IGNORECASE)
 
@@ -200,8 +201,55 @@ def classify(text: str, conditions: Conditions | None = None) -> Intent:
         return Intent.POLICY
     if is_recommend:
         return Intent.RECOMMEND
-    if conditions.category is not None or any(k in text for k in PRODUCT_KEYWORDS):
+    if (
+        conditions.category is not None
+        or conditions.color is not None
+        or conditions.min_price is not None
+        or conditions.max_price is not None
+        or any(k in text for k in PRODUCT_KEYWORDS)
+    ):
         return Intent.PRODUCT
     if is_policy:
         return Intent.POLICY
     return Intent.OTHER
+
+
+def wants_cheaper(text: str) -> bool:
+    return "저렴" in text or "싼" in text.replace("비싼", "")
+
+
+def wants_others(text: str) -> bool:
+    return "다른" in text or "말고" in text
+
+
+def is_follow_up(text: str, conditions: Conditions, intent: Intent) -> bool:
+    """앞 질문의 조건을 이어받아야 뜻이 통하는 질문인지("빨간색은?", "더 싼 걸로 보여줘")."""
+    if conditions.category is not None or intent not in (Intent.PRODUCT, Intent.OTHER):
+        return False
+    return (
+        intent is Intent.PRODUCT
+        or not conditions.is_empty()
+        or wants_cheaper(text)
+        or wants_others(text)
+    )
+
+
+def merge_conditions(previous: Conditions, new: Conditions) -> Conditions:
+    """앞 질문의 조건에 새로 말한 조건을 덮어쓴다."""
+    changed = {k: v for k, v in vars(new).items() if v is not None}
+    if new.min_price is not None or new.max_price is not None:
+        changed |= {"min_price": new.min_price, "max_price": new.max_price}
+    return replace(previous, **changed)
+
+
+def previous_search(questions: list[str]) -> tuple[Intent, Conditions] | None:
+    """이전 질문들(오래된 순)에서 마지막 상품 검색의 의도와 조건. 없으면 None."""
+    found = None
+    for text in questions:
+        conditions = extract_conditions(text)
+        intent = classify(text, conditions)
+        if found and is_follow_up(text, conditions, intent):
+            found = (found[0], merge_conditions(found[1], conditions))
+        elif intent in (Intent.RECOMMEND, Intent.PRODUCT):
+            found = (intent, conditions)
+    return found
