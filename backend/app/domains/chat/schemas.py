@@ -14,6 +14,12 @@ class SessionResponse(CamelModel):
     created_at: datetime
 
 
+class SessionListItem(CamelModel):
+    id: str
+    title: str
+    last_message_at: datetime
+
+
 class MessageCreateRequest(CamelModel):
     content: str = Field(max_length=MAX_MESSAGE_LENGTH)
 

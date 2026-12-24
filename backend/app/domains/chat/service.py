@@ -22,6 +22,7 @@ from app.ai.llm_client import LLMUnavailable, stream_chat
 from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.core.exceptions import not_found
+from app.core.pagination import PageParams
 from app.domains.chat import repository
 from app.domains.chat.models import ChatSession
 from app.domains.user.models import User
@@ -76,6 +77,20 @@ def create_session(db: Session, user: User | None = None) -> dict:
     session = repository.create_session(db, user_id, expires_at=_now() + SESSION_TTL)
     db.commit()
     return {"id": session.session_key, "created_at": session.started_at}
+
+
+def list_sessions(db: Session, user: User) -> list[dict]:
+    sessions, _ = repository.search_sessions(
+        db, False, user.id, _now() - SESSION_TTL, None, PageParams(1, 20)
+    )
+    return [
+        {
+            "id": s.session_key,
+            "title": s.messages[0].content[:50],
+            "last_message_at": s.last_message_at,
+        }
+        for s in sessions
+    ]
 
 
 def list_messages(db: Session, session_key: str, user: User | None = None) -> list[dict]:

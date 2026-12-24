@@ -1,6 +1,7 @@
 """챗봇 API (/api/chat). 담당: AI.
 
 - POST /api/chat/sessions
+- GET  /api/chat/sessions  (회원 본인의 최근 7일 대화)
 - GET  /api/chat/sessions/{sessionId}/messages
 - POST /api/chat/sessions/{sessionId}/messages  (SSE)
 
@@ -11,10 +12,15 @@ sessionId는 chat_sessions.session_key(UUID 문자열)다.
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
 
-from app.core.deps import DbSession, OptionalUser
+from app.core.deps import CurrentUser, DbSession, OptionalUser
 from app.core.rate_limit import rate_limit
 from app.domains.chat import service
-from app.domains.chat.schemas import MessageCreateRequest, MessageResponse, SessionResponse
+from app.domains.chat.schemas import (
+    MessageCreateRequest,
+    MessageResponse,
+    SessionListItem,
+    SessionResponse,
+)
 
 router = APIRouter(prefix="/api/chat", tags=["chat"])
 
@@ -22,6 +28,11 @@ router = APIRouter(prefix="/api/chat", tags=["chat"])
 @router.post("/sessions", response_model=SessionResponse, status_code=201)
 def create_session(db: DbSession, user: OptionalUser):
     return service.create_session(db, user)
+
+
+@router.get("/sessions", response_model=list[SessionListItem])
+def list_sessions(db: DbSession, user: CurrentUser):
+    return service.list_sessions(db, user)
 
 
 @router.get("/sessions/{session_id}/messages", response_model=list[MessageResponse])
