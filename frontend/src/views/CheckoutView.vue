@@ -360,8 +360,7 @@ onMounted(initialize)
   <main class="checkout-page">
 
     <div class="system-header">
-      <span>CoDI* / PURCHASE SYSTEM</span>
-      <span>TRANSACTION INTERFACE / 005</span>
+      <span>CoDI*</span>
     </div>
 
     <nav class="breadcrumb">
@@ -373,9 +372,6 @@ onMounted(initialize)
     </nav>
 
     <section class="page-heading">
-      <span class="eyebrow">
-        MODULE 05 / TRANSACTION
-      </span>
 
       <h1>
         {{ orderResult ? 'COMPLETE.' : 'CHECKOUT.' }}
@@ -672,8 +668,8 @@ onMounted(initialize)
         <section class="information-block">
 
           <div class="section-label">
-            <span>02 / ORDER OBJECTS</span>
-            <span>{{ orderItems.length }} OBJECTS</span>
+            <span>주문 상품</span>
+            <span>{{ orderItems.length }}개 상품</span>
           </div>
 
           <h2>SELECTED ITEMS.</h2>
@@ -699,10 +695,6 @@ onMounted(initialize)
 
             <div class="item-info">
 
-              <span class="eyebrow">
-                OBJECT /
-                {{ String(item.productId).padStart(6, '0') }}
-              </span>
 
               <strong>{{ item.productName }}</strong>
 
@@ -830,7 +822,6 @@ onMounted(initialize)
             />
           </svg>
 
-          <span>TRANSACTION SYSTEM / 005</span>
         </div>
 
       </aside>

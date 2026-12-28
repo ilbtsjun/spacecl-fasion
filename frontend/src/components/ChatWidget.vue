@@ -301,8 +301,18 @@ onBeforeUnmount(() => {
       aria-label="CoDI AI 챗봇 열기 또는 닫기"
       @click="isOpen ? (isOpen = false) : openChat()"
     >
-      <img src="/favicon.svg" class="launcher-icon" alt="" />
-      <span class="launcher-ai">CoDI 챗봇</span>
+    <div class="launcher-stage" aria-hidden="true">
+      <div class="chrome-object">
+        <i
+          v-for="n in 4"
+          :key="n"
+          class="chrome-ring"
+          :style="{ '--rotation': `${n * 45}deg` }"
+        ></i>
+        <div class="chrome-core"></div>
+      </div>
+    </div>
+      <span class="launcher-ai">CoDI AI</span>
     </button>
 
     <Transition name="chat-panel">
@@ -319,7 +329,6 @@ onBeforeUnmount(() => {
 
             <div class="brand-text">
               <h2 id="chat-title">CoDI</h2>
-              <span>AI STYLE ASSISTANT</span>
             </div>
           </div>
 
@@ -383,9 +392,19 @@ onBeforeUnmount(() => {
           <div class="chat-messages" aria-live="polite">
 
             <div v-if="!messages.length" class="welcome">
-              <img src="/favicon.svg" class="welcome-symbol" alt="" />
-              <span class="section-label">FASHION MEETS AI</span>
-              <h3>Find your style.</h3>
+              <div class="chrome-stage" aria-hidden="true">
+                <div class="chrome-object">
+                  <i
+                    v-for="n in 4"
+                    :key="n"
+                    class="chrome-ring"
+                    :style="{ '--rotation': `${n * 45}deg` }"
+                  ></i>
+                  <div class="chrome-core"></div>
+                </div>
+              </div>
+
+              <h3>Style without limits.</h3>
               <p>
                 당신의 취향에 맞는 스타일을 찾아보세요.<br />
                 CoDI가 함께할게요.
@@ -441,7 +460,7 @@ onBeforeUnmount(() => {
                   </span>
 
                   <span v-else class="typing">
-                    <i></i><i></i><i></i>
+                    <span class="chrome-loader" aria-hidden="true"></span>
                     <small>답변 생성 중</small>
                   </span>
                 </p>
@@ -537,10 +556,6 @@ onBeforeUnmount(() => {
             </button>
           </form>
 
-          <div class="footer-caption">
-            <span>CoDI / INTELLIGENCE</span>
-            <span>FASHION MEETS AI</span>
-          </div>
         </footer>
       </section>
     </Transition>
@@ -1281,5 +1296,198 @@ onBeforeUnmount(() => {
   border-color: #a9adb4 !important;
   color: #f4f5f7 !important;
   transform: none !important;
+}
+/* CHROME OBJECT */
+
+.chat-modal {
+  background: radial-gradient(
+    ellipse at 50% 30%,
+    #242529 0%,
+    #141415 45%,
+    #0B0B0C 100%
+  ) !important;
+}
+
+.welcome {
+  text-align: center;
+  padding: 12px 8px 20px !important;
+}
+
+.chrome-stage {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 175px;
+  perspective: 500px;
+}
+
+.chrome-object {
+  position: relative;
+  width: 124px;
+  height: 124px;
+  transform-style: preserve-3d;
+  animation: chrome-rotate 12s linear infinite;
+}
+
+.chrome-ring {
+  position: absolute;
+  inset: 8px;
+  border: 10px solid #B9BDC4;
+  border-radius: 50%;
+  transform: rotateY(var(--rotation));
+  box-shadow:
+    inset 2px 3px 3px #FFFFFF,
+    inset -4px -4px 6px #303238,
+    2px 3px 5px #000000,
+    -2px -2px 3px #E6E8EC;
+}
+
+.chrome-core {
+  position: absolute;
+  inset: 47px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 30% 25%,
+    #FFFFFF,
+    #C5CAD1 25%,
+    #626871 50%,
+    #15171A 75%,
+    #A9ADB4
+  );
+  box-shadow: 0 0 24px #FFFFFF40;
+}
+
+@keyframes chrome-rotate {
+  from {
+    transform: rotateX(25deg)
+      rotateY(0deg) rotateZ(0deg);
+  }
+
+  to {
+    transform: rotateX(385deg)
+      rotateY(360deg) rotateZ(360deg);
+  }
+}
+
+.welcome h3 {
+  font-size: 30px !important;
+  font-weight: 600 !important;
+  letter-spacing: -1.5px;
+  margin: 12px 0 !important;
+}
+
+.welcome p {
+  font-size: 13px;
+  line-height: 1.8;
+  color: #A9ADB4;
+}
+
+.welcome-prompts {
+  margin-top: 24px;
+  text-align: left;
+}
+
+.welcome-prompts button {
+  background: linear-gradient(
+    120deg,
+    #242529,
+    #19191B
+  ) !important;
+  border: 1px solid #42444A !important;
+  border-radius: 12px !important;
+}
+
+.welcome-prompts button:hover {
+  background: #3B3D42 !important;
+  border-color: #858B94 !important;
+}
+
+.chrome-loader {
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  border: 3px solid #626871;
+  border-top-color: #FFFFFF;
+  border-bottom-color: #DFE3E8;
+  border-radius: 50%;
+  animation: chrome-loading 1s linear infinite;
+}
+
+@keyframes chrome-loading {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chrome-object,
+  .chrome-loader {
+    animation: none;
+  }
+}
+/* 챗봇 첫 화면 정렬 */
+.chat-list:has(.welcome) {
+  flex-direction: column;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.chat-list:has(.welcome) .chat-messages {
+  flex-shrink: 0;
+  margin-bottom: 0;
+  padding: 0 2px;
+}
+
+.welcome {
+  padding: 8px 8px 12px !important;
+}
+
+.chrome-stage {
+  height: 155px;
+  flex-shrink: 0;
+}
+
+.welcome h3 {
+  margin: 6px 0 10px !important;
+  font-size: 26px !important;
+}
+
+.welcome-prompts {
+  margin-top: 16px;
+}
+/* 챗봇 버튼 회전형 실버 오브젝트 */
+.launcher-stage {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 240px;
+  flex-shrink: 0;
+}
+
+.launcher-stage .chrome-object {
+  width: 44px;
+  height: 44px;
+  animation-duration: 12s;
+}
+
+.launcher-stage .chrome-ring {
+  inset: 3px;
+  border-width: 4px;
+}
+
+.launcher-stage .chrome-core {
+  inset: 16px;
+}
+
+.chat-open {
+  gap: 4px;
+}
+
+@media (max-width: 768px) {
+  .launcher-stage {
+    transform: scale(0.8);
+  }
 }
 </style>
