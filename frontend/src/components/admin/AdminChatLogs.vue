@@ -188,7 +188,7 @@ function searchSessions() {
 
   errorMessage.value = ''
 
-  const rawId = userId.value.trim()
+  const rawId = String(userId.value ?? '').trim()
   const id = rawId ? Number(rawId) : undefined
 
   if (
