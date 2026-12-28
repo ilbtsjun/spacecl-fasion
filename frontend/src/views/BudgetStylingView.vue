@@ -346,7 +346,7 @@ onMounted(fetchOptions)
       <button
         class="primary-button"
         type="submit"
-        :disabled="loading || replacing || !occasion"
+        :disabled="loading || replacing || savingOutfit || !occasion"
       >
         {{ loading ? '코디 구성 중...' : 'FIND MY STYLE ↗' }}
       </button>
@@ -389,7 +389,7 @@ onMounted(fetchOptions)
           </RouterLink>
           <button
             class="replace-button"
-            :disabled="replacing || loading"
+            :disabled="replacing || loading || savingOutfit"
             @click="fetchCandidates(item.slot)"
             >
             상품 교체
@@ -446,8 +446,9 @@ onMounted(fetchOptions)
             </RouterLink>
 
             <button
-                class="replace-button"
-                @click="replaceProduct(product)"
+              class="replace-button"
+              :disabled="savingOutfit || replacing || loading"
+              @click="replaceProduct(product)"
             >
                 이 상품으로 교체
             </button>
