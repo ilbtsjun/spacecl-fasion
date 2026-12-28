@@ -1,5 +1,6 @@
+
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { isAxiosError } from 'axios'
 import { http } from '@/api/http'
 import { streamChat } from '@/api/chat'
@@ -33,60 +34,136 @@ const isOpen = ref(false)
 const input = ref('')
 const messages = ref<ChatMessage[]>([])
 
-const sessionId = ref<string | null>(sessionStorage.getItem('chatSessionId'))
+const sessionId = ref<string | null>(
+  sessionStorage.getItem('chatSessionId')
+)
+
 const sending = ref(false)
 const errorMessage = ref('')
 const sessions = ref<ChatSession[]>([])
 const showSessions = ref(false)
 
-const vFocus = { mounted: (el: HTMLElement) => el.focus() }
+let activeRequest: AbortController | null = null
+
+const vFocus = {
+  mounted: (el: HTMLElement) => el.focus()
+}
+
+function startRequest() {
+  activeRequest?.abort()
+
+  const controller = new AbortController()
+  activeRequest = controller
+  sending.value = true
+
+  return controller
+}
+
+function isCurrent(controller: AbortController) {
+  return activeRequest === controller &&
+    !controller.signal.aborted
+}
+
+function finishRequest(controller: AbortController) {
+  if (activeRequest !== controller) return
+
+  activeRequest = null
+  sending.value = false
+}
+
+function cancelRequest() {
+  activeRequest?.abort()
+  activeRequest = null
+  sending.value = false
+}
 
 async function sendMessage() {
   const content = input.value.trim()
   if (!content || sending.value) return
 
+  const controller = startRequest()
+
   messages.value.push({ role: 'USER', content })
   input.value = ''
   errorMessage.value = ''
-  sending.value = true
 
   try {
     if (!sessionId.value) {
-      const { data } = await http.post<{ id: string }>('/chat/sessions')
+      const { data } = await http.post<{ id: string }>(
+        '/chat/sessions',
+        undefined,
+        { signal: controller.signal }
+      )
+
+      if (!isCurrent(controller)) return
+
       sessionId.value = data.id
       sessionStorage.setItem('chatSessionId', data.id)
     }
 
-    messages.value.push({ role: 'ASSISTANT', content: '' })
+    if (!isCurrent(controller)) return
+
+    messages.value.push({
+      role: 'ASSISTANT',
+      content: ''
+    })
+
     const answer = messages.value.at(-1)!
 
-    await streamChat(sessionId.value, content, (name, data) => {
-      if (name === 'token') {
-        answer.content += data.text
-      } else if (name === 'products') {
-        answer.products = data.items
-      } else if (name === 'done') {
-        answer.faqs = data.faqs
-      }
-    })
+    await streamChat(
+      sessionId.value!,
+      content,
+      (name, data) => {
+        if (!isCurrent(controller)) return
+
+        if (name === 'token') {
+          answer.content += data.text
+        } else if (name === 'products') {
+          answer.products = data.items
+        } else if (name === 'done') {
+          answer.faqs = data.faqs
+        }
+      },
+      controller.signal
+    )
+
+    if (!isCurrent(controller)) return
+
+    if (!answer.content) {
+      answer.content = '답변을 받지 못했습니다. 다시 질문해 주세요.'
+    }
+
   } catch (error) {
+    if (!isCurrent(controller)) return
+
     const last = messages.value.at(-1)
-    if (last?.role === 'ASSISTANT' && !last.content) messages.value.pop()
+
+    if (last?.role === 'ASSISTANT' && !last.content) {
+      messages.value.pop()
+    }
 
     if (isAxiosError(error) && error.response?.status === 404) {
       newChat()
       errorMessage.value = '대화가 만료되었습니다. 다시 보내 주세요.'
-    } else if (isAxiosError(error) && error.response?.status === 429) {
+    } else if (
+      isAxiosError(error) &&
+      error.response?.status === 429
+    ) {
       errorMessage.value = '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.'
     } else {
       errorMessage.value = '답변을 받지 못했습니다. 다시 시도해 주세요.'
     }
+
+    input.value = input.value || content
+
   } finally {
-    sending.value = false
+    finishRequest(controller)
   }
 }
 
 function askFaq(question: string) {
+  if (sending.value) return
+
   input.value = question
   sendMessage()
 }
@@ -94,52 +171,86 @@ function askFaq(question: string) {
 async function openChat() {
   isOpen.value = true
   showSessions.value = false
-  if (!sessionId.value || messages.value.length || sending.value) return
+
+  if (!sessionId.value || messages.value.length || sending.value) {
+    return
+  }
 
   errorMessage.value = ''
-  sending.value = true
+  const controller = startRequest()
 
   try {
-    const { data } = await http.get<ChatMessage[]>(`/chat/sessions/${sessionId.value}/messages`)
+    const { data } = await http.get<ChatMessage[]>(
+      `/chat/sessions/${sessionId.value}/messages`,
+      { signal: controller.signal }
+    )
+
+    if (!isCurrent(controller)) return
+
     messages.value = data
+
   } catch (error) {
+    if (!isCurrent(controller)) return
+
     if (isAxiosError(error) && error.response?.status === 404) {
       newChat()
     } else {
       errorMessage.value = '이전 대화를 불러오지 못했습니다.'
     }
+
   } finally {
-    sending.value = false
+    finishRequest(controller)
   }
 }
 
 async function openSessions() {
+  if (sending.value || !auth.isLoggedIn) return
+
   errorMessage.value = ''
-  sending.value = true
+  const controller = startRequest()
 
   try {
-    const { data } = await http.get<ChatSession[]>('/chat/sessions')
+    const { data } = await http.get<ChatSession[]>(
+      '/chat/sessions',
+      { signal: controller.signal }
+    )
+
+    if (!isCurrent(controller)) return
+
     sessions.value = data
     showSessions.value = true
+
   } catch {
+    if (!isCurrent(controller)) return
+
     errorMessage.value = '지난 대화를 불러오지 못했습니다.'
+
   } finally {
-    sending.value = false
+    finishRequest(controller)
   }
 }
 
 function newChat() {
+  cancelRequest()
+
   messages.value = []
+  sessions.value = []
+  input.value = ''
   sessionId.value = null
   errorMessage.value = ''
-  sessionStorage.removeItem('chatSessionId')
   showSessions.value = false
+
+  sessionStorage.removeItem('chatSessionId')
 }
 
 function selectSession(id: string) {
+  if (sending.value) return
+
   newChat()
+
   sessionId.value = id
   sessionStorage.setItem('chatSessionId', id)
+
   openChat()
 }
 
@@ -154,17 +265,31 @@ function formatDate(value: string) {
 
 watch(
   () => auth.user?.id,
-  (_, before) => {
-    if (before) newChat()
-  }
+  (current, previous) => {
+    if (current !== previous) {
+      newChat()
+      isOpen.value = false
+    }
+  },
+  { flush: 'sync' }
 )
 
+function handleKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape') {
+    isOpen.value = false
+  }
+}
+
 onMounted(() => {
-  window.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') isOpen.value = false
-  })
+  window.addEventListener('keydown', handleKeydown)
+})
+
+onBeforeUnmount(() => {
+  cancelRequest()
+  window.removeEventListener('keydown', handleKeydown)
 })
 </script>
+
 
 <template>
   <button type="button" class="chat-open" @click="openChat">AI 챗봇</button>

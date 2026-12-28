@@ -4,6 +4,7 @@ import { ref, onMounted, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import ProductCard from '@/components/ProductCard.vue'
 import { http } from '@/api/http'
+import ProductSkeleton from '@/components/ProductSkeleton.vue'
 
 interface Product {
   id: number
@@ -116,7 +117,17 @@ onMounted(fetchPopularProducts)
         <p>지금 인기 있는 상품</p>
     </div>
 
-    <p v-if="isLoading">상품을 불러오는 중입니다.</p>
+    <div
+      v-if="isLoading"
+      class="product-grid"
+      role="status"
+      aria-label="인기 상품을 불러오는 중입니다."
+    >
+      <ProductSkeleton
+        v-for="n in 5"
+        :key="n"
+      />
+    </div>
 
     <p v-else-if="errorMessage">{{ errorMessage }}</p>
 
@@ -169,9 +180,17 @@ onMounted(fetchPopularProducts)
     </RouterLink>
   </div>
 
-  <p v-else-if="recommendationLoading">
-    추천 상품을 불러오는 중입니다.
-  </p>
+  <div
+    v-else-if="recommendationLoading"
+    class="product-grid"
+    role="status"
+    aria-label="추천 상품을 불러오는 중입니다."
+  >
+    <ProductSkeleton
+      v-for="n in 5"
+      :key="n"
+    />
+  </div>
 
   <p v-else-if="recommendationError">
     {{ recommendationError }}
