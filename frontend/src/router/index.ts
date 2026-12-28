@@ -105,6 +105,12 @@ const router = createRouter({
       },
     },
     {
+      path: '/order-complete/:id',
+      name: 'order-complete',
+      component: CheckoutView,
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/terms',
       name: 'terms',
       component: LegalView,
