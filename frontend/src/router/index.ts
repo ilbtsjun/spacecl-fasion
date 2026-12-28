@@ -20,6 +20,20 @@ import NotFoundView from '../views/NotFoundView.vue'
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
 
+  scrollBehavior(to, from, savedPosition) {
+    if (savedPosition) {
+      return savedPosition
+    }
+
+    if (to.fullPath !== from.fullPath) {
+      return {
+        top: 0,
+        left: 0,
+        behavior: 'instant',
+      }
+    }
+  },
+
   routes: [
     {
       path: '/',
@@ -180,6 +194,33 @@ router.beforeEach(async (to, from) => {
   }
 
   return true
+})
+
+const pageTitles: Record<string, string> = {
+  home: 'CoDI | 당신의 취향과 기술이 만나는 곳',
+  products: '상품 목록 | CoDI',
+  'product-detail': '상품 상세 | CoDI',
+  'budget-styling': '예산 코디 | CoDI',
+  'ai-styling': 'AI 코디 추천 | CoDI',
+  login: '로그인 | CoDI',
+  signup: '회원가입 | CoDI',
+  'password-reset': '비밀번호 재설정 | CoDI',
+  mypage: '마이페이지 | CoDI',
+  admin: '관리자 시스템 | CoDI',
+  cart: '장바구니 | CoDI',
+  checkout: '주문서 | CoDI',
+  payment: '결제 | CoDI',
+  'order-complete': '주문 완료 | CoDI',
+  terms: '이용약관 | CoDI',
+  privacy: '개인정보처리방침 | CoDI',
+  faq: '자주 묻는 질문 | CoDI',
+  'not-found': '페이지를 찾을 수 없습니다 | CoDI',
+}
+
+router.afterEach((to, _from, failure) => {
+  if (failure) return
+
+  document.title = pageTitles[String(to.name)] ?? 'CoDI'
 })
 
 export default router

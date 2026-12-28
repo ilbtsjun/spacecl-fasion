@@ -1,11 +1,22 @@
 
 <script setup lang="ts">
-defineProps<{
+import { ref, watch } from 'vue'
+
+const props = defineProps<{
   name: string
   brand?: string
   price: number
   imageUrl?: string
 }>()
+
+const imageFailed = ref(false)
+
+watch(
+  () => props.imageUrl,
+  () => {
+    imageFailed.value = false
+  }
+)
 </script>
 
 <template>
@@ -14,10 +25,11 @@ defineProps<{
     <!-- 상품 이미지 -->
     <div class="product-image">
       <img
-        v-if="imageUrl"
+        v-if="imageUrl && !imageFailed"
         :src="imageUrl"
         :alt="name"
         loading="lazy"
+        @error="imageFailed = true"
       />
 
       <div v-else class="image-placeholder">
@@ -103,5 +115,25 @@ defineProps<{
   .product-image img {
     transition: none;
   }
+}
+.product-brand {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.product-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  min-height: 42px;
+}
+
+.image-placeholder {
+  padding: 12px;
+  text-align: center;
+  box-sizing: border-box;
 }
 </style>
