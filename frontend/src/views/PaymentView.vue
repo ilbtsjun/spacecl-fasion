@@ -138,8 +138,7 @@ onMounted(() => {
   <main class="payment-page">
 
     <div class="system-header">
-      <span>CoDI* / PURCHASE SYSTEM</span>
-      <span>TRANSACTION INTERFACE / 006</span>
+      <span>CoDI*</span>
     </div>
 
     <nav class="breadcrumb">
@@ -151,9 +150,6 @@ onMounted(() => {
     </nav>
 
     <section class="page-heading">
-      <span class="eyebrow">
-        MODULE 06 / PAYMENT
-      </span>
 
       <h1>PAYMENT.</h1>
 
@@ -344,10 +340,10 @@ onMounted(() => {
         <section class="information-block">
 
           <div class="section-label">
-            <span>03 / ORDER OBJECTS</span>
+            <span>주문 상품</span>
 
             <span>
-              {{ draft.items.length }} OBJECTS
+              {{ draft.items.length }}개 상품
             </span>
           </div>
 
@@ -373,10 +369,6 @@ onMounted(() => {
 
             <div class="item-info">
 
-              <span class="eyebrow">
-                OBJECT /
-                {{ String(item.productId).padStart(6, '0') }}
-              </span>
 
               <strong>{{ item.productName }}</strong>
 
@@ -461,7 +453,7 @@ onMounted(() => {
 
         <div class="payment-notice">
 
-          <span>SYSTEM / DEMO MODE</span>
+          <span>테스트 결제</span>
 
           <p>
             현재 실제 결제는 지원하지 않습니다.
@@ -520,9 +512,6 @@ onMounted(() => {
             />
           </svg>
 
-          <span>
-            SECURE TRANSACTION INTERFACE / 006
-          </span>
 
         </div>
 
