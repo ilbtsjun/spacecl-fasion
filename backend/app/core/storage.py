@@ -1,4 +1,5 @@
 import io
+import logging
 import uuid
 from pathlib import Path
 
@@ -7,6 +8,8 @@ from PIL import Image, ImageOps
 
 from app.core.config import get_settings
 from app.core.exceptions import AppError
+
+logger = logging.getLogger(__name__)
 
 IMAGE_FORMATS = ["JPEG", "PNG", "WEBP"]
 IMAGE_MAX_SIZE = (1200, 1600)
@@ -35,3 +38,11 @@ def save_image(file: UploadFile, folder: str) -> str:
     name = f"{uuid.uuid4().hex}.webp"
     img.save(directory / name, quality=80)
     return f"/uploads/{folder}/{name}"
+
+
+def delete_image(url: str) -> None:
+    path = Path(get_settings().UPLOAD_DIR) / url.removeprefix("/uploads/")
+    try:
+        path.unlink(missing_ok=True)
+    except OSError:
+        logger.exception("이미지 파일 삭제 실패: %s", path.name)

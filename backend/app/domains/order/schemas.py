@@ -23,6 +23,7 @@ class OrderCreate(CamelModel):
     ]
     memo: str | None = Field(None, max_length=100)
     save_as_default: bool = False
+    expected_total: int | None = None
 
     @model_validator(mode="after")
     def check_items(self) -> "OrderCreate":
@@ -56,6 +57,18 @@ class OrderOut(CamelModel):
     ordered_at: datetime
     canceled_at: datetime | None
     items: list[OrderItemOut]
+
+
+class OrderStatusLogOut(CamelModel):
+    from_status: OrderStatus
+    to_status: OrderStatus
+    actor_nickname: str
+    actor_role: str
+    created_at: datetime
+
+
+class AdminOrderOut(OrderOut):
+    status_logs: list[OrderStatusLogOut]
 
 
 class OrderListItem(CamelModel):

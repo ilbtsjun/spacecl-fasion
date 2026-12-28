@@ -50,7 +50,7 @@ interface ProductDetail {
   id: number
   name: string
   brand: string
-  gender?: Gender
+  gender: Gender
   price: number
   salePrice: number | null
   description: string
@@ -72,7 +72,7 @@ interface ProductForm {
   categoryId: number | ''
   name: string
   brand: string
-  gender: Gender | ''
+  gender: Gender
   description: string
   price: number | ''
   salePrice: number | ''
@@ -315,14 +315,17 @@ function openCreate() {
   window.scrollTo({ top: 0 })
 }
 
+const savedStock = new Map<number, number>()
+
 function applyDetail(data: ProductDetail) {
   selected.value = data
+  data.options.forEach(o => savedStock.set(o.id, o.stock))
 
   form.value = {
     categoryId: data.category.id,
     name: data.name,
     brand: data.brand,
-    gender: data.gender ?? '',
+    gender: data.gender,
     description: data.description,
     price: data.price,
     salePrice: data.salePrice ?? '',
@@ -453,9 +456,6 @@ async function saveProduct() {
 
     applyDetail(response.data)
 
-    // 상세 응답에 gender가 없을 때 입력값 유지
-    form.value.gender = payload.gender
-
     mode.value = 'edit'
     successMessage.value = '상품 정보가 저장되었습니다.'
   } catch (error) {
@@ -484,6 +484,35 @@ async function hideProduct() {
 
     selected.value.status = 'HIDDEN'
     successMessage.value = '상품이 숨김 처리되었습니다.'
+  } catch (error) {
+    showError(error)
+  } finally {
+    busy.value = false
+  }
+}
+
+async function showProduct() {
+  if (!selected.value || busy.value) return
+
+  if (
+    !window.confirm(
+      '이 상품을 쇼핑몰에 다시 표시하시겠습니까?',
+    )
+  ) return
+
+  clearMessages()
+  busy.value = true
+
+  try {
+    const { data } = await http.post<ProductDetail>(
+      `/admin/products/${selected.value.id}/show`,
+    )
+
+    selected.value.status = data.status
+    successMessage.value =
+      data.status === 'SOLD_OUT'
+        ? '숨김이 해제되었습니다. 재고가 없어 품절로 표시됩니다.'
+        : '숨김이 해제되었습니다.'
   } catch (error) {
     showError(error)
   } finally {
@@ -532,6 +561,35 @@ async function uploadImage() {
   }
 }
 
+async function deleteImage(id: number) {
+  if (!selected.value || busy.value) return
+
+  if (
+    !window.confirm(
+      '이 이미지를 삭제하시겠습니까? 되돌릴 수 없습니다.',
+    )
+  ) return
+
+  clearMessages()
+  busy.value = true
+
+  try {
+    await http.delete(
+      `/admin/products/${selected.value.id}/images/${id}`,
+    )
+
+    selected.value.images = selected.value.images.filter(
+      image => image.id !== id,
+    )
+
+    successMessage.value = '이미지가 삭제되었습니다.'
+  } catch (error) {
+    showError(error)
+  } finally {
+    busy.value = false
+  }
+}
+
 async function addOption() {
   if (!selected.value || busy.value) return
 
@@ -561,6 +619,7 @@ async function addOption() {
     )
 
     selected.value.options.push(data)
+    savedStock.set(data.id, data.stock)
 
     newOption.value = {
       color: 'BLACK',
@@ -597,12 +656,16 @@ async function updateOption(option: ProductOption) {
     const { data } = await http.patch<ProductOption>(
       `/admin/options/${option.id}`,
       {
-        stock: option.stock,
         extraPrice: option.extraPrice,
+        ...(option.stock !== savedStock.get(option.id) && {
+          stock: option.stock,
+          expectedStock: savedStock.get(option.id),
+        }),
       },
     )
 
     Object.assign(option, data)
+    savedStock.set(data.id, data.stock)
 
     successMessage.value = '재고 정보가 저장되었습니다.'
   } catch (error) {
@@ -922,9 +985,6 @@ onMounted(initialize)
           <label>
             GENDER / 성별
             <select v-model="form.gender" required>
-              <option value="" disabled>
-                기존 상품 성별 확인 후 선택
-              </option>
               <option value="U">UNISEX / 공용</option>
               <option value="M">MEN / 남성</option>
               <option value="F">WOMEN / 여성</option>
@@ -1031,6 +1091,14 @@ onMounted(initialize)
               <span>
                 IMAGE / {{ image.id }}
               </span>
+
+              <button
+                :disabled="busy"
+                :aria-label="`이미지 ${image.id} 삭제`"
+                @click="deleteImage(image.id)"
+              >
+                DELETE
+              </button>
             </div>
 
             <div
@@ -1216,21 +1284,28 @@ onMounted(initialize)
             <h2>PRODUCT VISIBILITY.</h2>
 
             <p>
-              상품을 삭제하지 않고 쇼핑몰에서 숨김 처리합니다.
+              {{
+                selected.status === 'HIDDEN'
+                  ? '숨긴 상품을 쇼핑몰에 다시 표시합니다.'
+                  : '상품을 삭제하지 않고 쇼핑몰에서 숨김 처리합니다.'
+              }}
             </p>
           </div>
 
           <button
-            :disabled="
-              busy || selected.status === 'HIDDEN'
-            "
+            v-if="selected.status === 'HIDDEN'"
+            :disabled="busy"
+            @click="showProduct"
+          >
+            SHOW PRODUCT
+          </button>
+
+          <button
+            v-else
+            :disabled="busy"
             @click="hideProduct"
           >
-            {{
-              selected.status === 'HIDDEN'
-                ? 'ALREADY HIDDEN'
-                : 'HIDE PRODUCT'
-            }}
+            HIDE PRODUCT
           </button>
         </section>
 
@@ -1614,6 +1689,10 @@ textarea {
   display: block;
   padding: 10px;
   font-size: 9px;
+}
+
+.image-card button {
+  width: 100%;
 }
 
 .image-placeholder {

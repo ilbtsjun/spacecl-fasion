@@ -8,8 +8,15 @@ from app.core.exceptions import AppError, not_found
 from app.core.pagination import Page, PageParams
 from app.domains.cart import repository as cart_repo
 from app.domains.order import repository as order_repo
-from app.domains.order.models import Order, OrderItem
-from app.domains.order.schemas import OrderCreate, OrderItemOut, OrderListItem, OrderOut
+from app.domains.order.models import Order, OrderItem, OrderStatusLog
+from app.domains.order.schemas import (
+    AdminOrderOut,
+    OrderCreate,
+    OrderItemOut,
+    OrderListItem,
+    OrderOut,
+    OrderStatusLogOut,
+)
 from app.domains.product import repository as product_repo
 from app.domains.product.service import option_price, out_of_stock
 from app.domains.user.models import User
@@ -58,6 +65,20 @@ def _to_out(order: Order) -> OrderOut:
     )
 
 
+def _to_admin_out(order: Order) -> AdminOrderOut:
+    logs = [
+        OrderStatusLogOut(
+            from_status=log.from_status,
+            to_status=log.to_status,
+            actor_nickname=log.actor.nickname,
+            actor_role=log.actor.role,
+            created_at=log.created_at,
+        )
+        for log in order.status_logs
+    ]
+    return AdminOrderOut(**_to_out(order).model_dump(), status_logs=logs)
+
+
 def _to_page(orders: list[Order], total: int, page: PageParams) -> Page[OrderListItem]:
     items = [
         OrderListItem(
@@ -77,14 +98,21 @@ def _to_page(orders: list[Order], total: int, page: PageParams) -> Page[OrderLis
     return Page(items=items, total=total, page=page.page, page_size=page.page_size)
 
 
-def _cancel(db: Session, order: Order) -> None:
+def _set_status(order: Order, new_status: str, actor: User) -> None:
+    order.status_logs.append(
+        OrderStatusLog(actor_id=actor.id, from_status=order.status, to_status=new_status)
+    )
+    order.status = new_status
+
+
+def _cancel(db: Session, order: Order, actor: User) -> None:
     qty = {i.option_id: i.quantity for i in order.items}
     options = product_repo.lock_options(db, qty)
     for o in options:
         o.stock += qty[o.id]
     product_repo.refresh_sold_out(db, {o.product_id for o in options})
 
-    order.status = "CANCELED"
+    _set_status(order, "CANCELED", actor)
     order.canceled_at = datetime.now(KST)
 
 
@@ -107,11 +135,17 @@ def place_order(db: Session, user: User, body: OrderCreate) -> OrderOut:
         if o.stock < qty[o.id]:
             raise out_of_stock(o)
 
+    total_price = sum(option_price(o) * qty[o.id] for o in options)
+    if body.expected_total is not None and body.expected_total != total_price:
+        raise AppError(
+            409, "PRICE_CHANGED", "주문 금액이 바뀌었습니다. 주문서로 돌아가 다시 확인해 주세요."
+        )
+
     order = Order(
         order_number=_order_number(),
         user_id=user.id,
         status="PAID",
-        total_price=sum(option_price(o) * qty[o.id] for o in options),
+        total_price=total_price,
         receiver_name=body.receiver_name,
         phone=body.phone,
         address=body.address,
@@ -167,7 +201,7 @@ def cancel_mine(db: Session, user: User, order_id: int) -> OrderOut:
     if order.status != "PAID":
         raise AppError(409, "INVALID_STATUS", "결제 완료 상태의 주문만 취소할 수 있습니다.")
 
-    _cancel(db, order)
+    _cancel(db, order, user)
     db.commit()
 
     return _to_out(order)
@@ -180,15 +214,17 @@ def admin_list(
     return _to_page(orders, total, page)
 
 
-def admin_get(db: Session, order_id: int) -> OrderOut:
+def admin_get(db: Session, order_id: int) -> AdminOrderOut:
     order = order_repo.get_order(db, order_id)
     if order is None:
         raise not_found("주문")
 
-    return _to_out(order)
+    return _to_admin_out(order)
 
 
-def admin_change_status(db: Session, order_id: int, new_status: str) -> OrderOut:
+def admin_change_status(
+    db: Session, admin: User, order_id: int, new_status: str
+) -> AdminOrderOut:
     order = order_repo.get_order(db, order_id, for_update=True)
     if order is None:
         raise not_found("주문")
@@ -196,9 +232,9 @@ def admin_change_status(db: Session, order_id: int, new_status: str) -> OrderOut
         raise AppError(409, "INVALID_STATUS", "바꿀 수 없는 주문 상태입니다.")
 
     if new_status == "CANCELED":
-        _cancel(db, order)
+        _cancel(db, order, admin)
     else:
-        order.status = new_status
+        _set_status(order, new_status, admin)
     db.commit()
 
-    return _to_out(order)
+    return _to_admin_out(order)

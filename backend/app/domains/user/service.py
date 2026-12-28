@@ -27,6 +27,7 @@ def _to_admin_item(user: User) -> AdminUserListItem:
         role=user.role,
         created_at=user.created_at,
         is_deleted=user.deleted_at is not None,
+        is_suspended=user.suspended_at is not None,
     )
 
 
@@ -93,3 +94,17 @@ def admin_get(db: Session, user_id: int) -> AdminUserDetail:
         order_count=count,
         total_spent=total,
     )
+
+
+def admin_set_suspended(db: Session, user_id: int, suspended: bool) -> AdminUserDetail:
+    user = repo.get_by_id(db, user_id)
+    if user is None:
+        raise not_found("회원")
+    if user.role == "ADMIN":
+        raise AppError(409, "INVALID_STATUS", "관리자 계정은 정지할 수 없습니다.")
+
+    user.suspended_at = datetime.now(timezone.utc) if suspended else None
+    if suspended:
+        repo.revoke_all_refresh(db, user.id)
+    db.commit()
+    return admin_get(db, user_id)

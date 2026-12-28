@@ -26,3 +26,13 @@ def list_users(
 @router.get("/{user_id}", response_model=AdminUserDetail)
 def get_user(user_id: int, db: DbSession):
     return service.admin_get(db, user_id)
+
+
+@router.post("/{user_id}/suspend", response_model=AdminUserDetail)
+def suspend_user(user_id: int, db: DbSession):
+    return service.admin_set_suspended(db, user_id, True)
+
+
+@router.post("/{user_id}/restore", response_model=AdminUserDetail)
+def restore_user(user_id: int, db: DbSession):
+    return service.admin_set_suspended(db, user_id, False)

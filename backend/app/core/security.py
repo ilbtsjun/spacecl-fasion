@@ -18,18 +18,24 @@ def hash_password(raw: str) -> str:
     return bcrypt.hashpw(raw.encode(), bcrypt.gensalt()).decode()
 
 
+_DUMMY_HASH = hash_password(secrets.token_urlsafe(16))
+
+
 def verify_password(raw: str, hashed: str | None) -> bool:
-    if hashed is None or len(raw.encode()) > 72:
+    if len(raw.encode()) > 72:
         return False
-    return bcrypt.checkpw(raw.encode(), hashed.encode())
+    # 없는 회원도 같은 시간이 걸리게 해서 가입 여부를 숨긴다.
+    matched = bcrypt.checkpw(raw.encode(), (hashed or _DUMMY_HASH).encode())
+    return matched and hashed is not None
 
 
-def create_access_token(user_id: int, role: str) -> str:
+def create_access_token(user_id: int, role: str, password_hash: str | None) -> str:
     now = datetime.now(timezone.utc)
     payload = {
         "sub": str(user_id),
         "role": role,
         "type": "access",
+        "fp": password_fingerprint(password_hash),
         "iat": now,
         "exp": now + timedelta(minutes=settings.ACCESS_TOKEN_MINUTES),
     }
@@ -58,8 +64,8 @@ def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def reset_fingerprint(password_hash: str) -> str:
-    return hash_token(password_hash)[:16]
+def password_fingerprint(password_hash: str | None) -> str:
+    return hash_token(password_hash or "")[:16]
 
 
 def create_reset_token(user_id: int, password_hash: str) -> str:
@@ -67,7 +73,7 @@ def create_reset_token(user_id: int, password_hash: str) -> str:
     payload = {
         "sub": str(user_id),
         "type": "reset",
-        "fp": reset_fingerprint(password_hash),
+        "fp": password_fingerprint(password_hash),
         "iat": now,
         "exp": now + timedelta(minutes=settings.RESET_TOKEN_MINUTES),
     }

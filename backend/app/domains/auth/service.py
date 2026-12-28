@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.exceptions import AppError
+from app.core.rate_limit import limiter
 from app.core.security import (
     create_access_token,
     create_reset_token,
@@ -13,7 +14,7 @@ from app.core.security import (
     hash_password,
     hash_token,
     new_refresh_token,
-    reset_fingerprint,
+    password_fingerprint,
     verify_password,
 )
 from app.domains.auth import reset_code
@@ -28,6 +29,7 @@ from app.domains.user import repository as user_repo
 from app.domains.user.models import RefreshToken, User
 
 settings = get_settings()
+limit_reset_mail = limiter(3, 600)
 
 
 def signup(db: Session, body: SignupRequest) -> User:
@@ -56,8 +58,10 @@ def signup(db: Session, body: SignupRequest) -> User:
 
 def login(db: Session, body: LoginRequest) -> tuple[str, str, User]:
     user = user_repo.get_by_email(db, body.email.lower())
-    if user is None or not verify_password(body.password, user.password_hash):
+    if not verify_password(body.password, user.password_hash if user else None):
         raise AppError(401, "INVALID_CREDENTIALS", "이메일 또는 비밀번호가 올바르지 않습니다.")
+    if user.suspended_at is not None:
+        raise AppError(403, "SUSPENDED", "이용이 정지된 계정입니다. 관리자에게 문의해 주세요.")
 
     access, refresh = issue_tokens(db, user)
     return access, refresh, user
@@ -65,7 +69,7 @@ def login(db: Session, body: LoginRequest) -> tuple[str, str, User]:
 
 def issue_tokens(db: Session, user: User) -> tuple[str, str]:
     now = datetime.now(timezone.utc)
-    access = create_access_token(user.id, user.role)
+    access = create_access_token(user.id, user.role, user.password_hash)
     raw = new_refresh_token()
     db.add(
         RefreshToken(
@@ -95,7 +99,7 @@ def rotate_refresh(db: Session, raw: str) -> tuple[str, str, User]:
         raise _refresh_invalid()
 
     user = user_repo.get_by_id(db, row.user_id)
-    if user is None:
+    if user is None or user.suspended_at is not None:
         raise _refresh_invalid()
 
     row.revoked_at = now
@@ -112,7 +116,9 @@ def logout(db: Session, raw: str) -> None:
 
 
 def send_reset_code(db: Session, email: str, background_tasks: BackgroundTasks) -> None:
-    user = user_repo.get_by_email(db, email.lower())
+    email = email.lower()
+    limit_reset_mail(email)
+    user = user_repo.get_by_email(db, email)
     if user is None or user.password_hash is None:
         return
     code = reset_code.issue_code(user.email)
@@ -137,7 +143,7 @@ def reset_password(db: Session, body: PasswordResetConfirm) -> None:
     user = user_repo.get_by_id(db, int(payload["sub"]))
     if user is None or user.password_hash is None:
         raise _reset_token_invalid()
-    if payload["fp"] != reset_fingerprint(user.password_hash):
+    if payload["fp"] != password_fingerprint(user.password_hash):
         raise _reset_token_invalid()
     user.password_hash = hash_password(body.new_password)
     user_repo.revoke_all_refresh(db, user.id)
