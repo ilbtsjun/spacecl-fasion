@@ -612,4 +612,22 @@ onMounted(async () => {
 .outfit-actions .error-message {
   margin-top: 0;
 }
+.choices button {
+  cursor: pointer;
+}
+
+.outfit-actions {
+  flex-wrap: wrap;
+}
+
+.product-link {
+  cursor: pointer;
+}
+
+@media (max-width: 600px) {
+  .outfit-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
 </style>
