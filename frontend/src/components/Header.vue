@@ -1,6 +1,6 @@
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch } from 'vue'
 import { RouterLink, useRouter, useRoute } from 'vue-router'
 import { http } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
@@ -20,6 +20,14 @@ async function handleLogout() {
 }
 const route = useRoute()
 const search = ref('')
+watch(
+  () => route.path,
+  (path) => {
+    if (path === '/') {
+      search.value = ''
+    }
+  }
+)
 
 interface Category {
   id: number | null
@@ -332,5 +340,94 @@ function handleSearch() {
 
 .logout-button:hover {
   text-decoration: underline;
+}
+@media (max-width: 1100px) {
+  .header-top {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 16px;
+    padding-top: 20px;
+    padding-bottom: 20px;
+  }
+
+  .logo {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .user-menu {
+    grid-column: 2;
+    grid-row: 1;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .search-box {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+  }
+
+  .nav-inner {
+    justify-content: flex-start;
+    gap: 24px;
+    overflow-x: auto;
+    min-width: 0;
+    max-width: 100%;
+    scrollbar-width: none;
+  }
+
+  .nav-inner::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nav-link,
+  .nav-divider {
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .header-top {
+    padding: 16px;
+    gap: 14px;
+  }
+
+  .logo {
+    font-size: 30px;
+    letter-spacing: -2px;
+  }
+
+  .user-menu {
+    gap: 10px;
+    font-size: 11px;
+  }
+
+  .user-nickname {
+    display: none;
+  }
+
+  .logout-button {
+    font-size: 11px;
+  }
+
+  .search-box {
+    height: 42px;
+  }
+
+  .search-box input {
+    font-size: 16px;
+    padding: 0 12px;
+  }
+
+  .nav-inner {
+    gap: 22px;
+    padding: 0 16px;
+    min-height: 48px;
+  }
+
+  .nav-link {
+    min-height: 48px;
+    font-size: 13px;
+  }
 }
 </style>
