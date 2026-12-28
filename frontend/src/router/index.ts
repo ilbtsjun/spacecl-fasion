@@ -13,6 +13,7 @@ import ProductDetailView from '../views/ProductDetailView.vue'
 import CartView from '../views/CartView.vue'
 import CheckoutView from '../views/CheckoutView.vue'
 import PaymentView from '../views/PaymentView.vue'
+import LegalView from '../views/LegalView.vue'
 import NotFoundView from '../views/NotFoundView.vue'
 
 const router = createRouter({
@@ -102,6 +103,18 @@ const router = createRouter({
       meta: {
         requiresAuth: true,
       },
+    },
+    {
+      path: '/terms',
+      name: 'terms',
+      component: LegalView,
+      props: { type: 'terms' },
+    },
+    {
+      path: '/privacy',
+      name: 'privacy',
+      component: LegalView,
+      props: { type: 'privacy' },
     },
     {
       path: '/:pathMatch(.*)*',
