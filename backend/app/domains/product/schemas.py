@@ -106,6 +106,7 @@ class ProductListItem(CamelModel):
 
 
 class ProductDetail(ProductListItem):
+    gender: str
     description: str
     category: CategoryBrief
     images: list[ProductImageOut]
@@ -175,6 +176,7 @@ class OptionIn(CamelModel):
 class OptionUpdate(CamelModel):
     stock: int | None = Field(None, ge=0)
     extra_price: int | None = Field(None, ge=0)
+    expected_stock: int | None = Field(None, ge=0)
 
     @model_validator(mode="after")
     def check_fields(self) -> "OptionUpdate":

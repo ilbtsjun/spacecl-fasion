@@ -91,6 +91,7 @@ class AdminUserListItem(CamelModel):
     role: str
     created_at: datetime
     is_deleted: bool
+    is_suspended: bool
 
 
 class AdminUserDetail(AdminUserListItem):

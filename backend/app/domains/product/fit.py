@@ -57,7 +57,8 @@ def compare_product(db: Session, user: User, product_id: int) -> FitCompareResul
         )
 
     profile = user.profile
-    sizes = {o.size for o in product.options}
+    all_sizes = {o.size for o in product.options}
+    sizes = {o.size for o in product.options if o.stock > 0} or all_sizes
     if slot == "SHOES":
         if profile is None or profile.shoe_size is None:
             raise AppError(400, "NO_BODY_INFO", "신발 사이즈를 입력하면 추천해 드려요.")
@@ -81,6 +82,7 @@ def compare_product(db: Session, user: User, product_id: int) -> FitCompareResul
     elif best == recommended:
         message = f"{best} 사이즈를 추천해요 ({basis})"
     else:
-        message = f"{recommended} 사이즈가 없어서 가장 가까운 {best} 사이즈를 추천해요"
+        reason = "품절이라" if recommended in all_sizes else "없어서"
+        message = f"{recommended} 사이즈가 {reason} 가장 가까운 {best} 사이즈를 추천해요"
 
     return FitCompareResult(slot=slot, best_size=best, message=message)

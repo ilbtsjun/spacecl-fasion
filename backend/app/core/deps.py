@@ -7,7 +7,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.exceptions import AppError
-from app.core.security import decode_token
+from app.core.security import decode_token, password_fingerprint
 from app.core.database import get_db
 from app.domains.user import repository as user_repo
 from app.domains.user.models import User
@@ -27,7 +27,11 @@ def get_optional_user(
 
     payload = decode_token(cred.credentials, "access")
     user = user_repo.get_by_id(db, int(payload["sub"]))
-    if user is None:
+    if (
+        user is None
+        or user.suspended_at is not None
+        or payload.get("fp") != password_fingerprint(user.password_hash)
+    ):
         raise AppError(401, "INVALID_TOKEN", "유효하지 않은 토큰입니다.")
     return user
 

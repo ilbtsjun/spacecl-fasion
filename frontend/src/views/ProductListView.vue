@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { isAxiosError } from 'axios'
 import { http } from '@/api/http'
 import ProductCard from '@/components/ProductCard.vue'
 
@@ -90,9 +91,12 @@ watch(
       total.value = data.total
       page.value = data.page
       pageSize.value = data.pageSize
-    } catch {
+    } catch (e) {
       if (!controller.signal.aborted) {
-        error.value = '상품을 불러오지 못했습니다.'
+        error.value =
+          isAxiosError(e) && e.response?.status === 422
+            ? e.response.data.message
+            : '상품을 불러오지 못했습니다.'
       }
     } finally {
       if (!controller.signal.aborted) {

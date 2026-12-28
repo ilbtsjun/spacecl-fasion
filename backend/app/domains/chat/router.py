@@ -25,7 +25,12 @@ from app.domains.chat.schemas import (
 router = APIRouter(prefix="/api/chat", tags=["chat"])
 
 
-@router.post("/sessions", response_model=SessionResponse, status_code=201)
+@router.post(
+    "/sessions",
+    response_model=SessionResponse,
+    status_code=201,
+    dependencies=[Depends(rate_limit(20))],
+)
 def create_session(db: DbSession, user: OptionalUser):
     return service.create_session(db, user)
 

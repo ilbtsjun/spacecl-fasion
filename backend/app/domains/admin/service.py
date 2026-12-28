@@ -27,7 +27,8 @@ def get_dashboard(db: Session) -> DashboardOut:
         daily.append(DailySales(date=day, orders=orders, sales=sales))
 
     total_orders, total_sales = order_repo.order_stats(db)
-    options = product_repo.low_stock_options(db, LOW_STOCK_MAX, LOW_STOCK_LIMIT)
+    options = product_repo.low_stock_options(db, 0, 0, LOW_STOCK_LIMIT)
+    options += product_repo.low_stock_options(db, 1, LOW_STOCK_MAX, LOW_STOCK_LIMIT)
     low_stock = [
         LowStockItem(
             product_id=o.product_id,
