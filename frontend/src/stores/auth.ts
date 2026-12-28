@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import axios from 'axios'
+import { useCheckoutStore } from '@/stores/checkout'
 
 interface AuthUser {
   id: number
@@ -36,11 +37,16 @@ export const useAuthStore = defineStore('auth', () => {
   let refreshPromise: Promise<boolean> | null = null
 
   function setAuth(data: TokenResponse) {
+    if (user.value?.id !== data.user.id) {
+      useCheckoutStore().clearDraft()
+  }
+
     accessToken.value = data.accessToken
     user.value = data.user
   }
 
   function clearAuth() {
+    useCheckoutStore().clearDraft()
     accessToken.value = null
     user.value = null
   }
