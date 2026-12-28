@@ -166,17 +166,54 @@ onMounted(() => {
 })
 </script>
 
-<template>
-  <button type="button" class="chat-open" @click="openChat">AI 챗봇</button>
 
-  <div
-    v-if="isOpen"
-    class="modal-overlay"
-    @click.self="isOpen = false"
-  >
-    <section class="chat-modal" role="dialog" aria-modal="true" aria-labelledby="chat-title">
-      <div class="modal-heading">
-        <h2 id="chat-title">CoDI 챗봇</h2>
+<template>
+  <Teleport to="body">
+    <button
+      type="button"
+      class="chat-open"
+      :aria-expanded="isOpen"
+      aria-controls="codi-chat-panel"
+      aria-label="CoDI AI 챗봇 열기 또는 닫기"
+      @click="isOpen ? (isOpen = false) : openChat()"
+    >
+      <img src="/favicon.svg" class="launcher-icon" alt="" />
+      <span class="launcher-ai">CoDI 챗봇</span>
+    </button>
+
+    <Transition name="chat-panel">
+      <section
+        v-if="isOpen"
+        id="codi-chat-panel"
+        class="chat-modal"
+        role="dialog"
+        aria-labelledby="chat-title"
+      >
+        <header class="modal-heading">
+          <div class="chat-brand">
+            <img src="/favicon.svg" class="brand-symbol" alt="" />
+
+            <div class="brand-text">
+              <h2 id="chat-title">CoDI</h2>
+              <span>AI STYLE ASSISTANT</span>
+            </div>
+          </div>
+
+          <div class="window-controls">
+            <button
+              type="button"
+              aria-label="최소화"
+              @click="isOpen = false"
+            >−</button>
+
+            <button
+              type="button"
+              aria-label="닫기"
+              @click="isOpen = false"
+            >×</button>
+          </div>
+        </header>
+
         <div class="chat-actions">
           <button
             v-if="auth.isLoggedIn"
@@ -187,183 +224,629 @@ onMounted(() => {
           >
             {{ showSessions ? '돌아가기' : '지난 대화' }}
           </button>
-          <button type="button" class="chat-new" :disabled="sending || !messages.length" @click="newChat">새 대화</button>
-          <button type="button" aria-label="닫기" @click="isOpen = false">×</button>
-        </div>
-      </div>
 
-      <div v-if="showSessions" class="chat-sessions">
-        <p v-if="!sessions.length" class="chat-empty">최근 7일 동안 나눈 대화가 없습니다.</p>
-        <button
-          v-for="session in sessions"
-          :key="session.id"
-          type="button"
-          class="chat-session"
-          :disabled="sending"
-          @click="selectSession(session.id)"
+          <button
+            type="button"
+            class="chat-new primary"
+            :disabled="sending || (!messages.length && !showSessions)"
+            @click="newChat"
+          >
+            새 대화 <span>＋</span>
+          </button>
+        </div>
+
+        <div v-if="showSessions" class="chat-sessions">
+          <span class="section-label">CONVERSATION ARCHIVE</span>
+
+          <p v-if="!sessions.length" class="chat-empty">
+            최근 7일 동안 나눈 대화가 없습니다.
+          </p>
+
+          <button
+            v-for="session in sessions"
+            :key="session.id"
+            type="button"
+            class="chat-session"
+            :disabled="sending"
+            @click="selectSession(session.id)"
+          >
+            <span>{{ session.title }}</span>
+            <small>{{ formatDate(session.lastMessageAt) }}</small>
+          </button>
+        </div>
+
+        <div v-else class="chat-list">
+          <div class="chat-messages" aria-live="polite">
+
+            <div v-if="!messages.length" class="welcome">
+              <img src="/favicon.svg" class="welcome-symbol" alt="" />
+              <span class="section-label">FASHION MEETS AI</span>
+              <h3>Find your style.</h3>
+              <p>
+                당신의 취향에 맞는 스타일을 찾아보세요.<br />
+                CoDI가 함께할게요.
+              </p>
+
+              <div class="welcome-prompts">
+                <button
+                  type="button"
+                  :disabled="sending"
+                  @click="askFaq('오늘 입을 코디 추천해줘')"
+                >
+                  오늘의 코디 추천 <span>↗</span>
+                </button>
+                <button
+                  type="button"
+                  :disabled="sending"
+                  @click="askFaq('10만원 이하 코디 추천해줘')"
+                >
+                  예산별 코디 추천 <span>↗</span>
+                </button>
+                <button
+                  type="button"
+                  :disabled="sending"
+                  @click="askFaq('배송은 얼마나 걸리나요?')"
+                >
+                  배송 및 주문 문의 <span>↗</span>
+                </button>
+              </div>
+            </div>
+
+            <template
+              v-for="(message, index) in messages"
+              :key="index"
+            >
+              <div
+                class="message-group"
+                :class="{ 'user-group': message.role === 'USER' }"
+              >
+                <span
+                  v-if="message.role === 'ASSISTANT'"
+                  class="message-label"
+                >
+                  <img src="/favicon.svg" class="message-icon" alt="" />
+                  CoDI
+                </span>
+
+                <p
+                  class="message"
+                  :class="{ mine: message.role === 'USER' }"
+                >
+                  <span v-if="message.content">
+                    {{ message.content }}
+                  </span>
+
+                  <span v-else class="typing">
+                    <i></i><i></i><i></i>
+                    <small>답변 생성 중</small>
+                  </span>
+                </p>
+              </div>
+
+              <div
+                v-if="message.products?.length"
+                class="recommendations"
+              >
+                <div class="recommendation-heading">
+                  <span>SELECTED ITEMS</span>
+                  <span>{{ message.products.length }} ITEMS</span>
+                </div>
+
+                <div class="chat-products">
+                  <RouterLink
+                    v-for="product in message.products"
+                    :key="product.id"
+                    :to="{
+                      name: 'product-detail',
+                      params: { id: product.id }
+                    }"
+                    class="product-link"
+                    @click="isOpen = false"
+                  >
+                    <ProductCard
+                      :name="product.name"
+                      :brand="product.brand ?? undefined"
+                      :price="product.finalPrice"
+                      :image-url="product.thumbnailUrl ?? undefined"
+                    />
+                  </RouterLink>
+                </div>
+              </div>
+
+              <div
+                v-if="message.faqs?.length"
+                class="chat-faqs"
+              >
+                <button
+                  v-for="question in message.faqs"
+                  :key="question"
+                  type="button"
+                  :disabled="sending"
+                  @click="askFaq(question)"
+                >
+                  {{ question }} ↗
+                </button>
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <p
+          v-if="errorMessage"
+          class="chat-error"
+          role="alert"
         >
-          <span>{{ session.title }}</span>
-          <small>{{ formatDate(session.lastMessageAt) }}</small>
-        </button>
-      </div>
+          {{ errorMessage }}
+        </p>
 
-      <div v-else class="chat-list">
-        <div class="chat-messages" aria-live="polite">
-          <p v-if="!messages.length" class="chat-empty">무엇을 도와드릴까요?</p>
-          <template v-for="(message, index) in messages" :key="index">
-            <p class="message" :class="{ mine: message.role === 'USER' }">{{ message.content || '답변을 준비하고 있어요...' }}</p>
+        <footer v-if="!showSessions" class="chat-footer">
+          <form class="chat-form" @submit.prevent="sendMessage">
+            <input
+              v-model="input"
+              v-focus
+              type="text"
+              maxlength="1000"
+              placeholder="메시지를 입력하세요"
+              aria-label="메시지"
+            />
 
-            <div v-if="message.products?.length" class="chat-products">
-              <RouterLink
-                v-for="product in message.products"
-                :key="product.id"
-                :to="{ name: 'product-detail', params: { id: product.id } }"
-                class="product-link"
-                @click="isOpen = false"
+            <button
+              type="submit"
+              aria-label="메시지 전송"
+              :disabled="!input.trim() || sending"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="23"
+                height="23"
+                fill="none"
+                aria-hidden="true"
               >
-                <ProductCard
-                  :name="product.name"
-                  :brand="product.brand ?? undefined"
-                  :price="product.finalPrice"
-                  :image-url="product.thumbnailUrl ?? undefined"
+                <path
+                  d="M4 12H20M13 5L20 12L13 19"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
                 />
-              </RouterLink>
-            </div>
+              </svg>
+            </button>
+          </form>
 
-            <div v-if="message.faqs?.length" class="chat-faqs">
-              <button
-                v-for="question in message.faqs"
-                :key="question"
-                type="button"
-                :disabled="sending"
-                @click="askFaq(question)"
-              >
-                {{ question }}
-              </button>
-            </div>
-          </template>
-        </div>
-      </div>
-
-      <p v-if="errorMessage" class="chat-error" role="alert">{{ errorMessage }}</p>
-
-      <form v-if="!showSessions" class="chat-form" @submit.prevent="sendMessage">
-        <input
-          v-model="input"
-          v-focus
-          type="text"
-          maxlength="1000"
-          placeholder="메시지를 입력하세요"
-          aria-label="메시지"
-        />
-        <button type="submit" :disabled="!input.trim() || sending">전송</button>
-      </form>
-    </section>
-  </div>
+          <div class="footer-caption">
+            <span>CoDI / INTELLIGENCE</span>
+            <span>FASHION MEETS AI</span>
+          </div>
+        </footer>
+      </section>
+    </Transition>
+  </Teleport>
 </template>
 
 <style scoped>
-.chat-open {
-  position: fixed;
-  right: 24px;
-  bottom: 24px;
-  z-index: 100;
-  padding: 16px 22px;
-  border: 1px solid #fff;
-  background: #181B20;
-  color: #fff;
-  font-size: 13px;
-  cursor: pointer;
+.chat-open,
+.chat-modal {
+  font-family: inherit;
+  box-sizing: border-box;
 }
 
-.modal-overlay {
+.chat-open {
   position: fixed;
-  inset: 0;
+  right: 26px;
+  bottom: calc(24px + env(safe-area-inset-bottom));
   z-index: 9999;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 20px;
-  background: rgba(0, 0, 0, 0.5);
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  border: 1px solid #a9adb4;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #353535, #080808 70%);
+  color: #f4f5f7;
+  box-shadow:
+    inset 0 1px 3px rgba(255, 255, 255, .2),
+    0 6px 24px rgba(0, 0, 0, .25);
+  cursor: pointer;
+  transition: background .25s, border-color .25s, color .25s;
+}
+
+.launcher-logo {
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -1px;
+  line-height: 1.1;
+}
+
+.launcher-ai {
+  margin-top: 3px;
+  font-size: 12px;
+  letter-spacing: 2px;
+}
+
+.chat-open:hover {
+  background: #dfe3e8;
+  color: #15171a;
+  border-color: #fff;
 }
 
 .chat-modal {
-  width: 100%;
-  max-width: 520px;
-  padding: 28px;
+  position: fixed;
+  right: 26px;
+  bottom: calc(108px + env(safe-area-inset-bottom));
+  z-index: 9998;
+  display: flex;
+  flex-direction: column;
+  width: 460px;
+  max-width: calc(100vw - 32px);
+  height: min(640px, calc(100dvh - 132px - env(safe-area-inset-bottom)));
+  padding: 22px;
+  overflow: hidden;
+  border: 1px solid #898989;
+  border-radius: 24px;
+  background: linear-gradient(145deg, #242424 0%, #101010 30%, #090909 100%);
+  color: #f4f5f7;
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, .14),
+    0 18px 60px rgba(0, 0, 0, .35);
+  color-scheme: dark;
+}
+
+.chat-modal *,
+.chat-modal *::before,
+.chat-modal *::after {
   box-sizing: border-box;
-  background: #fff;
-  color: #15171A;
+}
+
+.chat-modal button,
+.chat-modal input {
+  font-family: inherit;
+}
+
+.chat-modal button {
+  cursor: pointer;
+}
+
+.chat-modal button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.chat-modal button:focus-visible,
+.chat-modal a:focus-visible,
+.chat-open:focus-visible {
+  outline: 2px solid #dfe3e8;
+  outline-offset: 3px;
 }
 
 .modal-heading {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding-bottom: 18px;
-  border-bottom: 1px solid #ddd;
+  justify-content: space-between;
+  flex-shrink: 0;
+  gap: 10px;
 }
 
-.modal-heading h2 {
-  font-size: 18px;
+.chat-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-symbol {
+  width: 29px;
+  height: 29px;
+  flex-shrink: 0;
+  color: #e5e5e5;
+}
+
+.brand-text h2 {
+  margin: 0;
+  color: #f4f5f7;
+  font-size: 21px;
   font-weight: 700;
+  letter-spacing: -.7px;
 }
 
-.modal-heading button {
-  border: none;
+.brand-text > span {
+  display: block;
+  margin-top: 5px;
+  color: #a9adb4;
+  font-size: 9px;
+  letter-spacing: 1.6px;
+}
+
+.window-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.window-controls button {
+  width: 32px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
   background: transparent;
-  color: #111;
-  font-size: 28px;
-  cursor: pointer;
+  color: #e5e5e5;
+  font-size: 24px;
+  transition: background .2s;
+}
+
+.window-controls button:hover {
+  background: #333;
 }
 
 .chat-actions {
   display: flex;
-  align-items: center;
-  gap: 16px;
+  justify-content: flex-end;
+  flex-shrink: 0;
+  gap: 8px;
+  padding: 17px 0 15px;
+  border-bottom: 1px solid #363636;
 }
 
-.modal-heading .chat-new {
-  padding: 8px 12px;
-  border: 1px solid #A9ADB4;
+.chat-new {
+  min-height: 34px;
+  padding: 7px 16px;
+  border: 1px solid #555;
+  border-radius: 30px;
+  background: transparent;
+  color: #e5e5e5;
   font-size: 12px;
+  transition: background .2s, border-color .2s;
 }
 
-.modal-heading .chat-new:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.chat-new.primary {
+  background: linear-gradient(145deg, #505050, #292929);
+  border-color: #777;
+}
+
+.chat-new:hover:not(:disabled) {
+  background: #454545;
+  border-color: #a9adb4;
+}
+
+.chat-list,
+.chat-sessions {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #484848 transparent;
+}
+
+.chat-list {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.chat-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-bottom: auto;
+  padding: 18px 2px;
+}
+
+.welcome {
+  padding: 24px 6px;
+}
+
+.welcome-symbol {
+  display: block;
+  margin-bottom: 18px;
+  color: #dfe3e8;
+  font-size: 48px;
+  line-height: 1;
+}
+
+.section-label {
+  color: #a9adb4;
+  font-size: 10px;
+  letter-spacing: 2px;
+}
+
+.welcome h3 {
+  margin: 10px 0 14px;
+  color: #f4f5f7;
+  font-size: 32px;
+  font-weight: 500;
+  letter-spacing: -1.5px;
+}
+
+.welcome p {
+  margin: 0 0 26px;
+  color: #b5b5b5;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.welcome-prompts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.welcome-prompts button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 15px;
+  border: 1px solid #414141;
+  border-radius: 10px;
+  background: #1c1c1c;
+  color: #e5e5e5;
+  font-size: 12px;
+  text-align: left;
+  transition: background .2s;
+}
+
+.welcome-prompts button:hover:not(:disabled) {
+  background: #353535;
+}
+
+.message-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.user-group {
+  align-items: flex-end;
+}
+
+.message-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #d5d5d5;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.message-label span {
+  font-size: 18px;
+}
+
+.message {
+  max-width: 92%;
+  margin: 0;
+  padding: 12px 15px;
+  border: 1px solid #414141;
+  border-radius: 14px 14px 14px 2px;
+  background: linear-gradient(135deg, #2b2b2b, #202020);
+  color: #ededed;
+  font-size: 13px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.message.mine {
+  max-width: 86%;
+  border-color: #535353;
+  border-radius: 14px 14px 2px 14px;
+  background: #404040;
+  color: #fff;
+}
+
+.recommendations {
+  min-width: 0;
+}
+
+.recommendation-heading {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  color: #a9adb4;
+  font-size: 9px;
+  letter-spacing: 1.3px;
+}
+
+.chat-products {
+  display: flex;
+  gap: 9px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: #555 transparent;
+  scroll-snap-type: x proximity;
+}
+
+.product-link {
+  flex: 0 0 calc((100% - 18px) / 3);
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #414141;
+  border-radius: 10px;
+  background: #1c1c1c;
+  color: #f4f5f7;
+  text-decoration: none;
+  scroll-snap-align: start;
+  transition: border-color .2s, background .2s;
+}
+
+.product-link:hover {
+  border-color: #b5b5b5;
+  background: #303030;
+}
+
+.product-link :deep(article) {
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: #f4f5f7;
+  box-shadow: none;
+}
+
+.product-link :deep(img) {
+  display: block;
+  width: 100%;
+  object-fit: cover;
+}
+
+.product-link :deep(p),
+.product-link :deep(h3),
+.product-link :deep(h4),
+.product-link :deep(span),
+.product-link :deep(strong) {
+  color: #e5e5e5;
+  font-size: 11px;
+}
+
+.chat-faqs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.chat-faqs button {
+  padding: 8px 12px;
+  border: 1px solid #4a4a4a;
+  border-radius: 30px;
+  background: #202020;
+  color: #dfe3e8;
+  font-size: 11px;
+  transition: background .2s;
+}
+
+.chat-faqs button:hover:not(:disabled) {
+  background: #404040;
 }
 
 .chat-sessions {
-  height: min(420px, 50vh);
-  overflow-y: auto;
-}
-
-.chat-sessions .chat-empty {
   padding: 20px 0;
 }
 
 .chat-session {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 16px;
+  justify-content: space-between;
+  gap: 12px;
   width: 100%;
-  padding: 16px 4px;
-  border: none;
-  border-bottom: 1px solid #ddd;
+  padding: 17px 10px;
+  border: 0;
+  border-bottom: 1px solid #363636;
   background: transparent;
-  color: inherit;
-  font-size: 14px;
+  color: #e5e5e5;
+  font-size: 13px;
   text-align: left;
-  cursor: pointer;
+  transition: background .2s;
 }
 
-.chat-session:hover {
-  background: #F4F5F7;
+.chat-session:hover:not(:disabled) {
+  background: #252525;
 }
 
 .chat-session span {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -371,94 +854,43 @@ onMounted(() => {
 
 .chat-session small {
   flex-shrink: 0;
-  color: #666B72;
-  font-size: 12px;
-}
-
-.chat-list {
-  display: flex;
-  flex-direction: column-reverse;
-  height: min(420px, 50vh);
-  overflow-y: auto;
-}
-
-.chat-messages {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: auto;
-  padding: 20px 0;
+  color: #a9adb4;
+  font-size: 10px;
 }
 
 .chat-empty {
-  color: #666B72;
-  font-size: 14px;
-}
-
-.message {
-  align-self: flex-start;
-  max-width: 80%;
-  padding: 10px 14px;
-  background: #F4F5F7;
-  font-size: 14px;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.message.mine {
-  align-self: flex-end;
-  background: #181B20;
-  color: #fff;
-}
-
-.chat-products {
-  display: flex;
-  gap: 12px;
-  overflow-x: auto;
-}
-
-.product-link {
-  flex: 0 0 130px;
-  color: inherit;
-  text-decoration: none;
-}
-
-.chat-faqs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.chat-faqs button {
-  padding: 8px 12px;
-  border: 1px solid #999;
-  background: transparent;
-  color: inherit;
+  padding: 20px 0;
+  color: #a9adb4;
   font-size: 13px;
-  cursor: pointer;
-}
-
-.chat-faqs button:hover:not(:disabled) {
-  background: #F4F5F7;
-}
-
-.chat-faqs button:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 
 .chat-error {
-  padding-bottom: 12px;
-  color: #B32626;
-  font-size: 13px;
+  flex-shrink: 0;
+  margin: 0 0 10px;
+  color: #ffaaaa;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.chat-footer {
+  flex-shrink: 0;
+  padding-top: 12px;
+  border-top: 1px solid #363636;
 }
 
 .chat-form {
   display: flex;
-  gap: 8px;
-  padding-top: 16px;
-  border-top: 1px solid #ddd;
+  align-items: center;
+  min-height: 49px;
+  overflow: hidden;
+  border: 1px solid #666;
+  border-radius: 15px;
+  background: #242424;
+  transition: border-color .2s;
+}
+
+.chat-form:focus-within {
+  border-color: #dfe3e8;
 }
 
 .chat-form input {
@@ -466,124 +898,264 @@ onMounted(() => {
   min-width: 0;
   height: 48px;
   padding: 0 14px;
-  border: 1px solid #A9ADB4;
-  border-radius: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #f4f5f7;
   font-size: 14px;
 }
 
-.chat-form button {
-  padding: 0 22px;
-  border: none;
-  background: #181B20;
-  color: #fff;
-  font-size: 13px;
-  cursor: pointer;
+.chat-form input::placeholder {
+  color: #aaa;
 }
 
-.chat-form button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.chat-form button {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  align-self: stretch;
+  width: 52px;
+  border: 0;
+  border-left: 1px solid #414141;
+  background: #101010;
+  color: #f4f5f7;
+  transition: background .2s, color .2s;
 }
+
+.chat-form button:hover:not(:disabled) {
+  background: #dfe3e8;
+  color: #15171a;
+}
+
+.footer-caption {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  color: #a9adb4;
+  font-size: 8px;
+  letter-spacing: 1.2px;
+}
+
+.typing {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 22px;
+}
+
+.typing i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #dfe3e8;
+  animation: typing-pulse 1.2s infinite;
+}
+
+.typing i:nth-child(2) {
+  animation-delay: .15s;
+}
+
+.typing i:nth-child(3) {
+  animation-delay: .3s;
+}
+
+.typing small {
+  margin-left: 6px;
+  color: #b5b5b5;
+  font-size: 11px;
+}
+
+@keyframes typing-pulse {
+  0%, 80%, 100% { opacity: .3; }
+  40% { opacity: 1; }
+}
+
+.chat-panel-enter-active,
+.chat-panel-leave-active {
+  transition: opacity .25s ease, transform .25s ease;
+}
+
+.chat-panel-enter-from,
+.chat-panel-leave-to {
+  opacity: 0;
+  transform: translateY(12px) scale(.98);
+}
+
 @media (max-width: 600px) {
   .chat-open {
     right: 14px;
     bottom: calc(14px + env(safe-area-inset-bottom));
-    padding: 12px 16px;
-    font-size: 12px;
+    width: 58px;
+    height: 58px;
   }
 
-  .modal-overlay {
-    padding: 10px;
-    box-sizing: border-box;
-    overscroll-behavior: contain;
+  .launcher-logo {
+    font-size: 17px;
   }
 
   .chat-modal {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    max-width: 100%;
-    height: min(680px, calc(100dvh - 20px));
+    right: 10px;
+    bottom: calc(86px + env(safe-area-inset-bottom));
+    width: calc(100vw - 20px);
+    max-width: none;
+    height: min(640px, calc(100dvh - 100px - env(safe-area-inset-bottom)));
     padding: 16px;
-    overflow: hidden;
+    border-radius: 20px;
   }
 
-  .modal-heading {
-    flex-shrink: 0;
-    gap: 8px;
-    padding-bottom: 12px;
+  .brand-text h2 {
+    font-size: 18px;
   }
 
-  .modal-heading h2 {
-    font-size: 15px;
-    white-space: nowrap;
-  }
-
-  .chat-actions {
-    gap: 6px;
-  }
-
-  .modal-heading .chat-new {
-    padding: 8px;
-    font-size: 11px;
-    white-space: nowrap;
-  }
-
-  .modal-heading button[aria-label="닫기"] {
-    min-width: 36px;
-    min-height: 44px;
-  }
-
-  .chat-list,
-  .chat-sessions {
-    flex: 1;
-    min-height: 0;
-    height: auto;
-    overscroll-behavior: contain;
-  }
-
-  .message {
-    max-width: 88%;
-    font-size: 13px;
-    box-sizing: border-box;
-  }
-
-  .chat-products {
-    min-width: 0;
-    gap: 10px;
-  }
-
-  .product-link {
-    flex: 0 0 110px;
-  }
-
-  .chat-session {
-    gap: 8px;
-    font-size: 13px;
-  }
-
-  .chat-session small {
-    font-size: 10px;
-  }
-
-  .chat-form {
-    flex-shrink: 0;
-    padding-top: 12px;
+  .brand-text > span {
+    font-size: 8px;
   }
 
   .chat-form input {
     font-size: 16px;
-    padding: 0 10px;
   }
 
-  .chat-form button {
-    flex-shrink: 0;
-    padding: 0 16px;
+  .message {
+    font-size: 13px;
   }
 
-  .chat-error {
-    flex-shrink: 0;
-    overflow-wrap: anywhere;
+  .footer-caption {
+    font-size: 7px;
+    letter-spacing: .7px;
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-panel-enter-active,
+  .chat-panel-leave-active,
+  .chat-open,
+  .chat-modal * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+.chat-open {
+  width: 86px;
+  height: 86px;
+  gap: 5px;
+}
+
+.launcher-icon {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+
+.launcher-ai {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: -.3px;
+}
+
+.chat-open:hover {
+  background: #303030;
+  color: #fff;
+}
+
+.chat-modal {
+  bottom: calc(126px + env(safe-area-inset-bottom));
+  height: min(640px, calc(100dvh - 150px - env(safe-area-inset-bottom)));
+}
+
+.brand-symbol {
+  width: 44px;
+  height: 44px;
+  border: 1px solid #777;
+  object-fit: contain;
+}
+
+.brand-text {
+  padding-left: 14px;
+  border-left: 1px solid #444;
+}
+
+.message-icon {
+  width: 22px;
+  height: 22px;
+  border: 1px solid #555;
+  object-fit: contain;
+}
+
+.welcome-symbol {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+
+@media (max-width: 600px) {
+  .chat-open {
+    width: 70px;
+    height: 70px;
+  }
+
+  .launcher-icon {
+    width: 25px;
+    height: 25px;
+  }
+
+  .launcher-ai {
+    font-size: 10px;
+  }
+
+  .chat-modal {
+    bottom: calc(98px + env(safe-area-inset-bottom));
+    height: min(640px, calc(100dvh - 112px - env(safe-area-inset-bottom)));
+  }
+
+  .brand-symbol {
+    width: 36px;
+    height: 36px;
+  }
+}
+/* 챗봇 버튼 호버 효과 통일 */
+.chat-new,
+.chat-new.primary,
+.chat-open {
+  transition:
+    background .2s ease,
+    border-color .2s ease,
+    color .2s ease;
+}
+
+.chat-new:hover:not(:disabled),
+.chat-new.primary:hover:not(:disabled),
+.chat-open:hover {
+  background: #454545;
+  border-color: #a9adb4;
+  color: #f4f5f7;
+  transform: none;
+}
+.launcher-icon {
+  mix-blend-mode: lighten;
+}
+/* 버튼 기본 배경 및 전환 효과 통일 */
+.chat-new,
+.chat-new.primary,
+.chat-open {
+  background: #101010 !important;
+  background-image: none !important;
+  border: 1px solid #555 !important;
+  color: #f4f5f7 !important;
+  transition:
+    background-color .2s ease,
+    border-color .2s ease !important;
+}
+
+/* 지난 대화 버튼과 동일한 호버 효과 */
+.chat-new:hover:not(:disabled),
+.chat-new.primary:hover:not(:disabled),
+.chat-open:hover {
+  background-color: #454545 !important;
+  background-image: none !important;
+  border-color: #a9adb4 !important;
+  color: #f4f5f7 !important;
+  transform: none !important;
 }
 </style>

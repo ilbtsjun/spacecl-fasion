@@ -1426,4 +1426,16 @@ input[type='checkbox']:disabled {
     min-width: 28px;
   }
 }
+/* Compact cart layout */
+@media (min-width: 1025px) {
+  .cart-page {
+    width: calc(100% - 48px);
+    max-width: 960px;
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 26px;
+    padding-right: 26px;
+    box-sizing: border-box;
+  }
+}
 </style>

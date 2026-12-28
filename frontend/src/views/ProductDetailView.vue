@@ -1579,4 +1579,13 @@ tr.current {
   letter-spacing: .5px;
   text-decoration: underline;
 }
+@media (min-width: 1025px) {
+  .detail-page {
+    box-sizing: border-box;
+    width: calc(100% - 48px);
+    max-width: 1160px;
+    margin: 48px auto 64px;
+    padding: 26px;
+  }
+}
 </style>
