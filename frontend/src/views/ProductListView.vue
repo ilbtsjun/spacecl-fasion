@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { isAxiosError } from 'axios'
 import { http } from '@/api/http'
 import ProductCard from '@/components/ProductCard.vue'
+import ProductSkeleton from '@/components/ProductSkeleton.vue'
 
 interface Product {
   id: number
@@ -36,6 +37,11 @@ const activeFilterCount = computed(() =>
   ['brand', 'minPrice', 'maxPrice', 'color', 'size']
     .filter(key => Boolean(route.query[key])).length
 )
+const retryCount = ref(0)
+
+function retryProducts() {
+  retryCount.value++
+}
 
 const filters = reactive({
   brand: '',
@@ -56,8 +62,8 @@ const totalPages = computed(() =>
 
 // 상품 목록 API 요청
 watch(
-  () => route.query,
-  async (query, _, onCleanup) => {
+  [() => route.query, retryCount],
+  async ([query], _, onCleanup) => {
     const controller = new AbortController()
     onCleanup(() => controller.abort())
 
@@ -376,17 +382,44 @@ function stepFilterPrice(
     </div>
 
     <!-- 상품 목록 -->
-    <p v-if="loading" class="message">
-      상품을 불러오는 중입니다.
-    </p>
+    <div
+      v-if="loading"
+      class="product-grid"
+      role="status"
+      aria-label="상품을 불러오는 중입니다."
+    >
+      <ProductSkeleton
+        v-for="n in 10"
+        :key="n"
+      />
+    </div>
 
-    <p v-else-if="error" class="message">
-      {{ error }}
-    </p>
+    <div v-else-if="error" class="list-state" role="alert">
+      <span class="state-label">CoDI* / SYSTEM MESSAGE</span>
+      <h2>UNABLE TO LOAD.</h2>
+      <p>{{ error }}</p>
 
-    <p v-else-if="products.length === 0" class="message">
-      검색 조건에 맞는 상품이 없습니다.
-    </p>
+      <button
+        type="button"
+        class="state-button"
+        @click="retryProducts"
+      >
+        다시 시도 ↗
+      </button>
+    </div>
+
+    <div
+      v-else-if="products.length === 0"
+      class="list-state"
+    >
+      <span class="state-label">CoDI* / PRODUCT INDEX</span>
+      <h2>NO RESULTS.</h2>
+      <p>검색 조건에 맞는 상품이 없습니다.</p>
+
+      <RouterLink to="/products" class="state-button">
+        전체 상품 보기 ↗
+      </RouterLink>
+    </div>
 
     <div v-else class="product-grid">
       <div
@@ -1062,5 +1095,53 @@ function stepFilterPrice(
 }
 .product-list {
   border-radius: 24px;
+}
+.list-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 300px;
+  padding: 40px 20px;
+  background: #f4f5f7;
+  border: 1px solid #a9adb4;
+  text-align: center;
+}
+
+.state-label {
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: #626871;
+}
+
+.list-state h2 {
+  margin: 20px 0 12px;
+  font-size: clamp(28px, 4vw, 42px);
+  font-weight: 800;
+  letter-spacing: -1.5px;
+  color: #181b20;
+}
+
+.list-state p {
+  font-size: 14px;
+  color: #626871;
+}
+
+.state-button {
+  display: inline-block;
+  margin-top: 28px;
+  padding: 14px 28px;
+  background: #181b20;
+  border: 1px solid #181b20;
+  color: #f4f5f7;
+  font-size: 12px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.3s, color 0.3s;
+}
+
+.state-button:hover {
+  background: #dfe3e8;
+  color: #181b20;
 }
 </style>
