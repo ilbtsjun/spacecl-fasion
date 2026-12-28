@@ -545,7 +545,7 @@ onMounted(initialize)
       <div class="complete-buttons">
 
         <RouterLink
-          to="/mypage"
+          to="/mypage?tab=orders"
           class="dark-link"
         >
           MY PAGE ↗

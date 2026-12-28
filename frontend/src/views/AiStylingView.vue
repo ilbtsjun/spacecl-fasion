@@ -260,7 +260,7 @@ onMounted(async () => {
 
       <section v-else-if="auth.user && !auth.user.hasProfile" class="profile-summary">
         <p>프로필을 입력하면 더 잘 맞는 코디를 추천해요.</p>
-        <RouterLink to="/mypage">프로필 입력하기 ↗</RouterLink>
+        <RouterLink to="/mypage?tab=profile">프로필 입력하기 ↗</RouterLink>
       </section>
 
       <form
