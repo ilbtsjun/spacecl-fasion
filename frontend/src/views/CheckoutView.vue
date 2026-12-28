@@ -263,6 +263,7 @@ async function initialize() {
       return
     }
 
+    const saved = checkout.draft
     checkout.clearDraft()
 
     if (mode.value === 'cart') {
@@ -275,7 +276,14 @@ async function initialize() {
       )
     }
 
-    await loadProfile()
+    if (saved && saved.ownerId === auth.user?.id) {
+      receiverName.value = saved.receiverName
+      phone.value = saved.phone
+      address.value = saved.address
+      memo.value = saved.memo
+    } else {
+      await loadProfile()
+    }
   } catch (error) {
     errorMessage.value = getError(
       error,

@@ -48,6 +48,7 @@ async function pay() {
       phone: data.phone,
       address: data.address,
       memo: data.memo || null,
+      expectedTotal: data.totalPrice,
       ...(data.cartItemIds.length
         ? { cartItemIds: data.cartItemIds }
         : { items: data.directItems }),

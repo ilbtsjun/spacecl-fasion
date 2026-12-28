@@ -277,11 +277,13 @@ def count_on_sale(db: Session) -> int:
     return db.scalar(stmt)
 
 
-def low_stock_options(db: Session, max_stock: int, limit: int) -> list[ProductOption]:
+def low_stock_options(
+    db: Session, min_stock: int, max_stock: int, limit: int
+) -> list[ProductOption]:
     stmt = (
         select(ProductOption)
         .join(Product, ProductOption.product_id == Product.id)
-        .where(ProductOption.stock.between(1, max_stock), Product.status != "HIDDEN")
+        .where(ProductOption.stock.between(min_stock, max_stock), Product.status != "HIDDEN")
         .options(selectinload(ProductOption.product))
         .order_by(ProductOption.stock.asc(), ProductOption.id.asc())
         .limit(limit)
@@ -347,6 +349,13 @@ def get_measurement(db: Session, product_id: int, size: str) -> ProductMeasureme
     stmt = select(ProductMeasurement).where(
         ProductMeasurement.product_id == product_id,
         ProductMeasurement.size == size,
+    )
+    return db.scalar(stmt)
+
+
+def get_image(db: Session, product_id: int, image_id: int) -> ProductImage | None:
+    stmt = select(ProductImage).where(
+        ProductImage.id == image_id, ProductImage.product_id == product_id
     )
     return db.scalar(stmt)
 

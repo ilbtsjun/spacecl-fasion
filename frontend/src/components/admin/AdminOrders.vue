@@ -48,6 +48,15 @@ interface OrderDetail {
   orderedAt: string
   canceledAt: string | null
   items: OrderItem[]
+  statusLogs: StatusLog[]
+}
+
+interface StatusLog {
+  fromStatus: OrderStatus
+  toStatus: OrderStatus
+  actorNickname: string
+  actorRole: string
+  createdAt: string
 }
 
 interface OrderPage {
@@ -738,6 +747,29 @@ onMounted(refresh)
           CANCELED AT /
           {{ formatDate(selected.canceledAt) }}
         </p>
+
+        <ul
+          v-if="selected.statusLogs.length"
+          class="status-logs"
+        >
+          <li
+            v-for="log in selected.statusLogs"
+            :key="log.createdAt"
+          >
+            <span>
+              {{ statusLabels[log.fromStatus] }}
+              →
+              {{ statusLabels[log.toStatus] }}
+            </span>
+
+            <span>
+              {{ log.actorNickname }}
+              ({{ log.actorRole === 'ADMIN' ? '관리자' : '회원' }})
+            </span>
+
+            <time>{{ formatDate(log.createdAt) }}</time>
+          </li>
+        </ul>
       </section>
 
       <button
@@ -1171,6 +1203,22 @@ select:focus {
 
 .canceled-info {
   margin-top: 18px;
+}
+
+.status-logs {
+  margin-top: 18px;
+  padding: 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.status-logs li {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
 }
 
 .message {
