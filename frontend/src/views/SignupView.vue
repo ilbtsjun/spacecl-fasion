@@ -4,6 +4,7 @@ import { ref, computed } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { isAxiosError } from 'axios'
 import { useAuthStore } from '@/stores/auth'
+import termsText from '@/assets/legal/terms.txt?raw'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -220,7 +221,7 @@ async function handleSignup() {
                   v-model="termsAgreed"
                   type="checkbox"
                 />
-                <span>이용약관 동의 (필수)</span>
+                <span>만 14세 이상이며 이용약관에 동의합니다. (필수)</span>
               </label>
 
               <button
@@ -238,7 +239,7 @@ async function handleSignup() {
                   v-model="privacyAgreed"
                   type="checkbox"
                 />
-                <span>개인정보 수집·이용 동의 (필수)</span>
+                <span>개인정보 수집·이용에 동의합니다. (필수)</span>
               </label>
 
               <button
@@ -310,11 +311,16 @@ async function handleSignup() {
           </div>
 
           <div class="modal-content">
-            <p>
-              현재 개발 및 테스트용 화면입니다.
-              최종 약관은 서비스 운영 전 확정된 문서로
-              교체할 예정입니다.
-            </p>
+            <p v-if="activeModal === 'terms'" class="terms-text">{{ termsText }}</p>
+            <template v-else>
+              <p>항목: 이메일, 비밀번호, 닉네임</p>
+              <p>목적: 회원 식별, 로그인, 비밀번호 재설정 안내</p>
+              <p>보유 기간: 회원 탈퇴 시까지</p>
+              <p>동의를 거부할 수 있으나, 거부하면 회원가입을 할 수 없습니다.</p>
+              <p>
+                <a href="/privacy" target="_blank">개인정보 처리방침 전체 보기</a>
+              </p>
+            </template>
           </div>
 
           <button
@@ -591,6 +597,20 @@ async function handleSignup() {
   font-size: 14px;
   line-height: 1.8;
   color: #555;
+}
+
+.modal-content p + p {
+  margin-top: 8px;
+}
+
+.modal-content a {
+  color: #111;
+  text-decoration: underline;
+}
+
+.terms-text {
+  white-space: pre-wrap;
+  word-break: keep-all;
 }
 
 .modal-close {
