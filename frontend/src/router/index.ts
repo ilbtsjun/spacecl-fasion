@@ -14,6 +14,7 @@ import CartView from '../views/CartView.vue'
 import CheckoutView from '../views/CheckoutView.vue'
 import PaymentView from '../views/PaymentView.vue'
 import LegalView from '../views/LegalView.vue'
+import FaqView from '../views/FaqView.vue'
 import NotFoundView from '../views/NotFoundView.vue'
 
 const router = createRouter({
@@ -121,6 +122,11 @@ const router = createRouter({
       name: 'privacy',
       component: LegalView,
       props: { type: 'privacy' },
+    },
+    {
+      path: '/faq',
+      name: 'faq',
+      component: FaqView,
     },
     {
       path: '/:pathMatch(.*)*',

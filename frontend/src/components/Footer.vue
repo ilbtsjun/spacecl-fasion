@@ -16,6 +16,10 @@ defineOptions({
         </RouterLink>
 
         <nav class="footer-links">
+          <RouterLink to="/faq">
+            자주 묻는 질문
+          </RouterLink>
+
           <RouterLink to="/terms">
             이용약관
           </RouterLink>
