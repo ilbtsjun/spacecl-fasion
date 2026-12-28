@@ -14,6 +14,9 @@ interface PaymentItem {
 }
 
 interface PaymentDraft {
+  ownerId: number
+  cartItemIds: number[]
+  directItems: { optionId: number; quantity: number }[]
   receiverName: string
   phone: string
   address: string
