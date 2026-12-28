@@ -45,8 +45,8 @@ function updateBudget(event: Event) {
 </script>
 <template>
 <main class="workspace">
-<header class="system"><strong>CoDI*</strong><span>SYSTEM 003 / OUTFIT BUILDER</span></header>
-<section class="hero"><div><small>CoDI / STYLING WORKSPACE</small><h1>BUILD YOUR FIT.</h1><p>당신의 예산, 당신의 스타일. 직접 상품을 골라 코디를 완성하세요.</p></div><div class="budget"><label for="budget">TOTAL BUDGET / 전체 예산</label><input
+<header class="system"><strong>CoDI*</strong></header>
+<section class="hero"><div><h1>BUILD YOUR FIT.</h1><p>당신의 예산, 당신의 스타일. 직접 상품을 골라 코디를 완성하세요.</p></div><div class="budget"><label for="budget">TOTAL BUDGET / 전체 예산</label><input
   id="budget"
   type="text"
   inputmode="numeric"

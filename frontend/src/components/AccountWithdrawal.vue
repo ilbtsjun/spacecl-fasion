@@ -60,18 +60,15 @@ async function withdrawAccount() {
             <g class="diamond"><path d="M90 20 L160 90 L90 160 L20 90 Z" fill="#C5CAD1" fill-opacity="0.5" stroke="#626871" /></g>
             <g class="square"><rect x="47" y="47" width="86" height="86" fill="#A9ADB4" fill-opacity="0.2" stroke="#15171A" /></g>
             <circle cx="90" cy="90" r="4" fill="#15171A" />
-            <text x="10" y="178" font-size="7" fill="#626871">FIG. 05 / {{ opened ? 'DECONSTRUCTED' : 'IDENTITY' }}</text>
           </svg>
         </div>
         <div class="content">
-          <span>05 / DECONSTRUCTION</span>
           <h3>DISSOLVE.</h3>
           <p>계정 및 개인 프로필 해체</p>
-          <div class="identity-status">IDENTITY / {{ opened ? 'PENDING' : 'ACTIVE' }}</div>
         </div>
       </div>
       <button type="button" class="trigger" :disabled="busy" :aria-expanded="opened" aria-controls="withdrawal-confirmation" @click="toggle">
-        <span>{{ opened ? 'CANCEL DECONSTRUCTION' : 'DECONSTRUCT ACCOUNT' }}</span>
+        <span>{{ opened ? 'CANCEL' : 'DELETE ACCOUNT' }}</span>
         <span>{{ opened ? '−' : '회원탈퇴 ↗' }}</span>
       </button>
     </div>
@@ -138,4 +135,11 @@ button:disabled { cursor:not-allowed; }
 .withdrawal-enter-from,.withdrawal-leave-to { opacity:0; transform:translateY(-8px); }
 @media(max-width:600px) { .withdrawal-module,.confirmation { padding:14px; } .withdrawal-layout { gap:12px; } .content p { font-size:11px; } .confirmation h3 { font-size:20px; } }
 @media(prefers-reduced-motion:reduce) { .diamond,.square,.withdrawal-enter-active,.withdrawal-leave-active { transition:none; } }
+/* CENTER ALIGNMENT */
+.withdrawal-section {
+  width: 100%;
+  max-width: 620px;
+  margin: 48px auto 0;
+  box-sizing: border-box;
+}
 </style>

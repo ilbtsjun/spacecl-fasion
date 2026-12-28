@@ -260,7 +260,6 @@ function stepFilterPrice(
   <section class="product-list">
     <div class="collection-banner">
       <div class="collection-top">
-        <span>SYSTEM 004 / COLLECTION</span>
         <strong>CoDI*</strong>
       </div>
 
@@ -271,7 +270,6 @@ function stepFilterPrice(
 
       <div class="collection-bottom">
         <span>{{ bannerSubtitle }}</span>
-        <span>THE COMPLETE INDEX.</span>
       </div>
     </div>
 

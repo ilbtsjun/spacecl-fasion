@@ -1112,4 +1112,35 @@ onMounted(() => {
     font-size: 11px;
   }
 }
+/* 주문 내역 모서리 통일 */
+.summary-panel {
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.order-card {
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.order-header {
+  border-radius: 0;
+}
+
+.order-product {
+  border-radius: 0;
+}
+
+.detail-toggle {
+  border-radius: 0 !important;
+}
+
+.order-detail {
+  border-radius: 0;
+}
+
+.product-image {
+  border-radius: 8px;
+  overflow: hidden;
+}
 </style>

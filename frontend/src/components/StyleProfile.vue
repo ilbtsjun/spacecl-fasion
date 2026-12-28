@@ -290,7 +290,7 @@ onMounted(loadProfile)
   <div class="profile-system">
 
     <p v-if="loading" class="status">
-      LOADING PARAMETERS...
+      LOADING...
     </p>
 
     <div v-else-if="!ready">
@@ -307,11 +307,11 @@ onMounted(loadProfile)
 
     <form v-else @submit.prevent="saveProfile">
 
-      <!-- 01 / BODY PARAMETERS -->
+      <!-- 신체 정보 -->
       <section class="body-panel">
 
         <div class="section-header">
-          <h3>01 / BODY PARAMETERS</h3>
+          <h3>신체 정보</h3>
           <span>P.01</span>
         </div>
 
@@ -667,8 +667,8 @@ onMounted(loadProfile)
       >
         {{
           saving
-            ? 'UPDATING PARAMETERS...'
-            : 'UPDATE PARAMETERS'
+            ? 'UPDATING...'
+            : 'SAVE PROFILE'
         }}
 
         <span>↗</span>

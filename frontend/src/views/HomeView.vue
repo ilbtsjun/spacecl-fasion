@@ -103,7 +103,7 @@ onMounted(fetchPopularProducts)
         </div>
 
         <div class="hero-bottom">
-            <span>FASHION MEETS AI</span>
+
             <span>CoDI.</span>
         </div>
 
@@ -234,7 +234,7 @@ onMounted(fetchPopularProducts)
   background-color: #151515;
   background-image: url('/images/hero.png');
   background-size: cover;
-  background-position: center right;
+  background-position: right top;
   background-repeat: no-repeat;
 
   color: #ffffff;
@@ -445,6 +445,20 @@ onMounted(fetchPopularProducts)
 
   .recommendation-empty {
     padding: 28px 20px;
+  }
+}
+/* 메인 배너 원본 이미지 비율 유지 */
+@media (min-width: 769px) {
+  .hero {
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 1672 / 941;
+    box-sizing: border-box;
+    padding: 0 7%;
+    background-size: contain;
+    background-position: center;
+    background-repeat: no-repeat;
   }
 }
 </style>

@@ -46,6 +46,27 @@ interface OutfitPage {
 }
 
 const outfits = ref<OutfitSummary[]>([])
+const outfitPreviews = ref<Record<number, OutfitItem[]>>({})
+
+let previewRequest = 0
+
+async function loadOutfitPreviews(list: OutfitSummary[]) {
+  const request = ++previewRequest
+
+  outfitPreviews.value = {}
+
+  await Promise.allSettled(
+    list.map(async outfit => {
+      const { data } = await http.get<OutfitDetail>(
+        `/outfits/${outfit.id}`
+      )
+
+      if (request === previewRequest) {
+        outfitPreviews.value[outfit.id] = data.items
+      }
+    })
+  )
+}
 const detail = ref<OutfitDetail | null>(null)
 
 const loading = ref(true)
@@ -118,6 +139,7 @@ async function fetchOutfits() {
 
     outfits.value = data.items
     total.value = data.total
+    void loadOutfitPreviews(data.items)
 
     if (page.value > totalPages.value) {
       page.value = totalPages.value
@@ -577,32 +599,35 @@ onMounted(fetchOutfits)
             :aria-label="outfit.title + ' 상세 보기'"
             @click="openDetail(outfit.id)"
           >
+            <div
+              v-if="outfitPreviews[outfit.id]?.length"
+              class="look-preview"
+            >
+              <div
+                v-for="item in outfitPreviews[outfit.id]"
+                :key="item.slot"
+                class="preview-item"
+              >
+                <img
+                  v-if="item.product.thumbnailUrl"
+                  :src="item.product.thumbnailUrl"
+                  :alt="item.product.name"
+                  loading="lazy"
+                  @error="item.product.thumbnailUrl = null"
+                />
+                <span v-else>NO IMAGE</span>
+              </div>
+            </div>
 
             <img
-              v-if="outfit.thumbnailUrl"
+              v-else-if="outfit.thumbnailUrl"
               :src="outfit.thumbnailUrl"
               :alt="outfit.title"
               loading="lazy"
               @error="outfit.thumbnailUrl = null"
             />
 
-            <div v-else class="image-placeholder">
-              <svg viewBox="0 0 100 100">
-                <g
-                  fill="none"
-                  stroke="#858B94"
-                  stroke-width=".7"
-                >
-                  <rect x="20" y="20" width="60" height="60"/>
-                  <path d="M0 50 H100 M50 0 V100"/>
-                  <circle cx="50" cy="50" r="35"/>
-                  <path d="M50 15 L85 50 L50 85 L15 50 Z"/>
-                </g>
-              </svg>
-
-              <span>NO IMAGE</span>
-            </div>
-
+            <span v-else>NO IMAGE</span>
           </button>
 
           <div class="card-info">
@@ -731,9 +756,6 @@ onMounted(fetchOutfits)
 
         <h2>ASSEMBLE.</h2>
 
-        <p class="assembly-subtitle">
-            PERSONAL ARCHIVE / OUTFIT CONFIGURATION
-        </p>
 
         <p v-if="optionsLoading" class="assembly-message">
             LOADING PRODUCT OPTIONS...
@@ -747,9 +769,6 @@ onMounted(fetchOutfits)
             class="outfit-module"
             >
             <div class="module-header">
-                <span>
-                MODULE {{ String(index + 1).padStart(2, '0') }}
-                </span>
                 <span>{{ item.slot }}</span>
             </div>
 
@@ -966,7 +985,6 @@ onMounted(fetchOutfits)
 
         <div class="section-label budget-label">
           <span>02 / BUDGET ANALYSIS</span>
-          <span>FINANCIAL PARAMETERS</span>
         </div>
 
         <div class="budget-panel">
@@ -1813,5 +1831,126 @@ onMounted(fetchOutfits)
     transition: none;
   }
 }
+/* MY LOOKS — SILVER COLLECTION */
 
+.collection-index {
+  display: none;
+}
+
+.archive-grid {
+  grid-template-columns: 1fr;
+  gap: 18px;
+}
+
+.archive-card {
+  padding: 18px;
+  border: 1px solid #C5CAD1;
+  border-radius: 18px;
+  background: #DFE3E8;
+  overflow: hidden;
+  transition: border-color .25s ease;
+}
+
+.archive-card:hover {
+  border-color: #858B94;
+}
+
+.card-header {
+  padding: 0 0 14px;
+  background: transparent;
+  font-size: 11px;
+}
+
+.cover-image {
+  aspect-ratio: auto;
+  height: 220px;
+  background: #E9EBEE;
+  border-radius: 12px;
+}
+
+.look-preview {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  gap: 6px;
+}
+
+.preview-item {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #FFFFFF;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.cover-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.cover-image:hover img {
+  transform: none;
+}
+
+.card-info {
+  padding: 18px 0;
+}
+
+.card-info h3 {
+  font-size: 22px;
+  font-weight: 600;
+  margin: 8px 0;
+}
+
+.card-price {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 14px;
+  padding-top: 14px;
+}
+
+.card-price strong {
+  font-size: 23px;
+  font-weight: 600;
+}
+
+.archive-card .primary-button {
+  border-radius: 10px;
+  padding: 14px 18px;
+}
+
+.archive-system > .section-label {
+  display: none;
+}
+
+.empty-state {
+  border-radius: 16px;
+}
+
+.assembly-system,
+.outfit-module,
+.assembly-cart-button,
+.budget-panel,
+.delete-button {
+  border-radius: 14px;
+}
+
+@media (max-width: 600px) {
+  .archive-card {
+    padding: 12px;
+  }
+
+  .cover-image {
+    height: 145px;
+  }
+
+  .card-info h3 {
+    font-size: 18px;
+  }
+}
 </style>
