@@ -454,7 +454,7 @@ onMounted(() => {
             {{ errorMessage }}
         </p>
 
-        <RouterLink v-if="uncertain" to="/mypage">
+        <RouterLink v-if="uncertain" to="/mypage?tab=orders">
             주문 내역 확인 ↗
         </RouterLink>
 

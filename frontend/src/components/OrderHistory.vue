@@ -493,7 +493,10 @@ onMounted(() => {
               class="detail-item"
             >
 
-              <div class="item-image">
+              <RouterLink
+                :to="`/products/${item.productId}`"
+                class="item-image"
+              >
                 <img
                   v-if="item.thumbnailUrl"
                   :src="item.thumbnailUrl"
@@ -501,10 +504,12 @@ onMounted(() => {
                   @error="item.thumbnailUrl = null"
                 />
                 <span v-else>NO IMAGE</span>
-              </div>
+              </RouterLink>
 
               <div class="item-info">
-                <strong>{{ item.productName }}</strong>
+                <RouterLink :to="`/products/${item.productId}`">
+                  <strong>{{ item.productName }}</strong>
+                </RouterLink>
 
                 <small>
                   {{ item.color }} / {{ item.size }}
@@ -905,6 +910,10 @@ onMounted(() => {
   font-size: 13px;
   font-weight: 500;
   overflow-wrap: anywhere;
+}
+
+.item-info a:hover {
+  text-decoration: underline;
 }
 
 .item-info small {
