@@ -1,7 +1,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import AdminDashboard from '@/components/admin/AdminDashboard.vue'
 import AdminProducts from '@/components/admin/AdminProducts.vue'
@@ -18,10 +18,10 @@ type Module =
   | 'chat'
   | 'faq'
 
+const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 
-const activeModule = ref<Module>('dashboard')
 const logoutError = ref('')
 
 const modules: {
@@ -68,12 +68,19 @@ const modules: {
   },
 ]
 
+const activeModule = computed<Module>(
+  () => modules.find(module => module.id === route.query.tab)?.id ?? 'dashboard'
+)
+
 const currentModule = computed(() =>
   modules.find(module => module.id === activeModule.value)
 )
 
 function openModule(module: Module) {
-  activeModule.value = module
+  router.push({
+    path: '/admin',
+    query: module === 'dashboard' ? {} : { tab: module },
+  })
 
   window.scrollTo({
     top: 0,

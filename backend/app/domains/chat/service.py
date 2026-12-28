@@ -165,6 +165,8 @@ def prepare_turn(
 ) -> Turn:
     """세션 확인, 의도 분류, 근거 조회, 사용자 메시지 저장까지 한다(스트리밍 전에 끝나야 하는 DB 작업)."""
     session = _get_active_session(db, session_key, user)
+    if session.user_id is None and user is not None:
+        session.user_id = user.id
 
     # 이번 질문을 저장하기 전에 이전 대화를 읽는다.
     recent = repository.recent_messages(db, session.id, SEARCH_LIMIT)

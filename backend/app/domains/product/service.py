@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import AppError, not_found
 from app.core.options import PERSONAL_COLOR_COLORS
 from app.core.pagination import Page, PageParams
-from app.core.storage import save_image
+from app.core.storage import delete_image, save_image
 from app.domains.product import repository as repo
 from app.domains.product.models import (
     Category,
@@ -130,6 +130,7 @@ def get_detail(
 
     return ProductDetail(
         **to_list_item(product).model_dump(),
+        gender=product.gender,
         description=product.description,
         category=CategoryBrief.model_validate(product.category),
         images=[ProductImageOut.model_validate(i) for i in product.images],
@@ -240,6 +241,17 @@ def admin_hide(db: Session, product_id: int) -> None:
     db.commit()
 
 
+def admin_show(db: Session, product_id: int) -> ProductDetail:
+    product = repo.get_product(db, product_id, include_hidden=True)
+    if product is None:
+        raise not_found("상품")
+    product.status = "SOLD_OUT"
+    repo.refresh_sold_out(db, [product_id])
+    db.commit()
+    db.expire(product)
+    return get_detail(db, None, product_id, include_hidden=True)
+
+
 def admin_add_option(db: Session, product_id: int, body: OptionIn) -> OptionOut:
     product = repo.get_product(db, product_id, include_hidden=True)
     if product is None:
@@ -275,7 +287,13 @@ def admin_update_option(db: Session, option_id: int, body: OptionUpdate) -> Opti
     if not options:
         raise not_found("옵션")
     option = options[0]
-    for key, value in body.model_dump(exclude_none=True).items():
+    if body.expected_stock is not None and body.expected_stock != option.stock:
+        raise AppError(
+            409,
+            "STOCK_CHANGED",
+            f"그사이 재고가 {option.stock}개로 바뀌었습니다. 상품을 다시 열어 확인해 주세요.",
+        )
+    for key, value in body.model_dump(exclude={"expected_stock"}, exclude_none=True).items():
         setattr(option, key, value)
     repo.refresh_sold_out(db, [option.product_id])
     db.commit()
@@ -298,3 +316,17 @@ def admin_add_image(db: Session, product_id: int, file: UploadFile) -> ProductIm
         product.thumbnail_url = url
     db.commit()
     return ProductImageOut.model_validate(image)
+
+
+def admin_delete_image(db: Session, product_id: int, image_id: int) -> None:
+    image = repo.get_image(db, product_id, image_id)
+    if image is None:
+        raise not_found("이미지")
+    product = repo.get_product(db, product_id, include_hidden=True)
+    if product.thumbnail_url == image.image_url:
+        product.thumbnail_url = next(
+            (i.image_url for i in product.images if i.id != image_id), None
+        )
+    db.delete(image)
+    db.commit()
+    delete_image(image.image_url)

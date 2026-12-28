@@ -60,6 +60,11 @@ def hide_product(product_id: int, db: DbSession):
     service.admin_hide(db, product_id)
 
 
+@router.post("/{product_id}/show", response_model=ProductDetail)
+def show_product(product_id: int, db: DbSession):
+    return service.admin_show(db, product_id)
+
+
 @router.post("/{product_id}/options", response_model=OptionOut, status_code=201)
 def add_option(product_id: int, body: OptionIn, db: DbSession):
     return service.admin_add_option(db, product_id, body)
@@ -68,6 +73,11 @@ def add_option(product_id: int, body: OptionIn, db: DbSession):
 @router.post("/{product_id}/images", response_model=ProductImageOut, status_code=201)
 def upload_image(product_id: int, file: UploadFile, db: DbSession):
     return service.admin_add_image(db, product_id, file)
+
+
+@router.delete("/{product_id}/images/{image_id}", status_code=204)
+def delete_image(product_id: int, image_id: int, db: DbSession):
+    service.admin_delete_image(db, product_id, image_id)
 
 
 @option_router.patch("/{option_id}", response_model=OptionOut)

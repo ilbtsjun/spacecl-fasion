@@ -11,6 +11,7 @@ interface User {
   role: string
   createdAt: string
   isDeleted: boolean
+  isSuspended: boolean
 }
 
 interface UserDetail extends User {
@@ -172,6 +173,41 @@ async function openDetail(id: number) {
   } finally {
     detailLoading.value = false
   }
+}
+
+async function toggleSuspend() {
+  if (!selected.value || detailLoading.value) return
+
+  const { id, isSuspended } = selected.value
+
+  if (
+    !window.confirm(
+      isSuspended
+        ? '이 회원의 이용 정지를 해제하시겠습니까?'
+        : '이 회원의 이용을 정지하시겠습니까? 로그인된 기기에서도 바로 로그아웃됩니다.',
+    )
+  ) return
+
+  detailLoading.value = true
+  errorMessage.value = ''
+
+  try {
+    const { data } = await http.post<UserDetail>(
+      `/admin/users/${id}/${isSuspended ? 'restore' : 'suspend'}`,
+    )
+
+    selected.value = data
+    await fetchUsers()
+  } catch (error) {
+    showError(error)
+  } finally {
+    detailLoading.value = false
+  }
+}
+
+function statusLabel(user: User) {
+  if (user.isDeleted) return '탈퇴 회원'
+  return user.isSuspended ? '정지 회원' : '정상 회원'
 }
 
 function backToList() {
@@ -352,7 +388,7 @@ onMounted(refresh)
             </span>
 
             <small>
-              {{ user.isDeleted ? '탈퇴 회원' : '정상 회원' }}
+              {{ statusLabel(user) }}
             </small>
           </div>
 
@@ -477,7 +513,7 @@ onMounted(refresh)
             <small>STATUS / 계정 상태</small>
 
             <strong>
-              {{ selected.isDeleted ? 'DELETED' : 'ACTIVE' }}
+              {{ statusLabel(selected) }}
             </strong>
           </div>
 
@@ -490,6 +526,32 @@ onMounted(refresh)
           </div>
 
         </div>
+      </section>
+
+      <section
+        v-if="!selected.isDeleted && selected.role !== 'ADMIN'"
+        class="access-panel"
+      >
+        <div>
+          <span class="eyebrow">02 / ACCESS CONTROL</span>
+
+          <h2>ACCOUNT ACCESS.</h2>
+
+          <p>
+            {{
+              selected.isSuspended
+                ? '정지된 회원입니다. 해제하면 다시 로그인할 수 있습니다.'
+                : '정지하면 로그인과 주문을 할 수 없습니다.'
+            }}
+          </p>
+        </div>
+
+        <button
+          :disabled="detailLoading"
+          @click="toggleSuspend"
+        >
+          {{ selected.isSuspended ? 'RESTORE USER' : 'SUSPEND USER' }}
+        </button>
       </section>
 
       <button @click="backToList">
@@ -821,6 +883,17 @@ input:focus {
   margin-bottom: 18px;
   border: 1px solid var(--line);
   background: var(--base);
+}
+
+.access-panel {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 26px;
+  margin-bottom: 18px;
+  border: 1px solid var(--line);
+  background: var(--panel);
 }
 
 .panel-heading {
