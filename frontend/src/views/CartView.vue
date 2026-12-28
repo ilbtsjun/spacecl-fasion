@@ -324,8 +324,7 @@ onMounted(fetchCart)
   <main class="cart-page">
 
     <div class="system-header">
-      <span>CoDI* / PURCHASE SYSTEM</span>
-      <span>CART INTERFACE / 004</span>
+      <span>CoDI*</span>
     </div>
 
     <nav class="breadcrumb">
@@ -337,9 +336,6 @@ onMounted(fetchCart)
     <section class="page-heading">
 
       <div>
-        <span class="eyebrow">
-          MODULE 04 / SHOPPING BAG
-        </span>
 
         <h1>CART.</h1>
 
@@ -347,7 +343,7 @@ onMounted(fetchCart)
       </div>
 
       <div class="object-count">
-        <span>OBJECTS</span>
+        <span>상품 수</span>
 
         <strong>
           {{ String(items.length).padStart(2, '0') }}
@@ -443,7 +439,7 @@ onMounted(fetchCart)
           STATUS / EMPTY
         </span>
 
-        <h2>NO OBJECTS.</h2>
+        <h2>장바구니가 비어 있습니다.</h2>
 
         <p>장바구니에 담긴 상품이 없습니다.</p>
 
@@ -466,7 +462,7 @@ onMounted(fetchCart)
 
           <div class="list-heading">
 
-            <span>01 / SELECTED OBJECTS</span>
+            <span>선택 상품</span>
 
             <span>
               {{ selectedItems.length }} /
@@ -548,10 +544,6 @@ onMounted(fetchCart)
 
               <div class="item-meta">
 
-                <span>
-                  OBJECT /
-                  {{ String(item.productId).padStart(6, '0') }}
-                </span>
 
                 <span
                   v-if="item.outfitId !== null"
@@ -770,7 +762,6 @@ onMounted(fetchCart)
               />
             </svg>
 
-            <span>TRANSACTION INTERFACE / 004</span>
 
           </div>
 

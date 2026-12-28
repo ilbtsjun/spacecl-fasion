@@ -280,13 +280,9 @@ onMounted(async () => {
           <img src="/favicon.svg" alt="CoDI" />
           <div>
             <strong>CoDI</strong>
-            <small>PERSONAL AI STUDIO</small>
           </div>
         </div>
 
-        <span class="system-label">
-          SYSTEM 002 / INTELLIGENCE
-        </span>
       </div>
 
       <div class="detail-heading ai-hero">
@@ -300,7 +296,6 @@ onMounted(async () => {
           <div class="orb-core"></div>
         </div>
 
-        <span>PERSONAL AI STYLING</span>
         <h1>Your style, decoded.</h1>
         <p>당신의 취향을 분석하고 최적의 코디를 제안합니다.</p>
       </div>

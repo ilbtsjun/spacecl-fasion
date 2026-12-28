@@ -84,10 +84,6 @@ const colorMap: Record<string, string> = {
   IVORY: '#F3EDDD',
 }
 
-const userNumber = computed(() =>
-  String(user.value?.id ?? 0).padStart(2, '0')
-)
-
 const displayName = computed(() =>
   (user.value?.nickname || auth.user?.nickname || 'MEMBER')
     .toUpperCase()
@@ -285,14 +281,11 @@ onMounted(async () => {
       <!-- SYSTEM HEADER -->
       <div class="system-header">
         <span class="system-logo">CoDI*</span>
-        <span class="system-label">
-          SYSTEM 001 / USER INTERFACE
-        </span>
       </div>
 
       <!-- USER TITLE -->
       <div class="user-heading">
-        <h1>USER / {{ userNumber }}</h1>
+        <h1>MY PAGE.</h1>
         <span class="username">{{ displayName }}</span>
       </div>
 
@@ -315,7 +308,6 @@ onMounted(async () => {
           @click="openTab('profile')"
         >
           <div class="module-top">
-            <span>MODULE 01 / STYLE PROFILE</span>
             <span class="arrow">↗</span>
           </div>
 
@@ -384,9 +376,6 @@ onMounted(async () => {
 
             <!-- PERSONAL PARAMETERS -->
             <div class="parameters">
-              <p class="parameter-label">
-                PERSONAL PARAMETERS
-              </p>
 
               <p class="body-values">
                 {{ profile?.height ?? '—' }}
@@ -426,7 +415,6 @@ onMounted(async () => {
           @click="openTab('account')"
         >
           <div class="module-top">
-            <span>MODULE 02</span>
             <span class="arrow">↗</span>
           </div>
 
@@ -441,7 +429,6 @@ onMounted(async () => {
           @click="openTab('orders')"
         >
           <div class="module-top">
-            <span>MODULE 03</span>
             <span class="arrow">↗</span>
           </div>
 
@@ -456,11 +443,8 @@ onMounted(async () => {
           @click="openTab('outfits')"
         >
           <div class="archive-content">
-            <span class="archive-number">
-              MODULE 04
-            </span>
 
-            <h2>ARCHIVE.</h2>
+            <h2>MY LOOKS.</h2>
 
             <p>
               저장한 코디 / COLLECTED LOOKS
@@ -532,7 +516,6 @@ onMounted(async () => {
         <!-- ACCOUNT -->
         <template v-if="activeTab === 'account'">
           <div class="detail-heading">
-            <span>MODULE 02 / IDENTITY</span>
             <h2>ACCOUNT.</h2>
             <p>회원 정보</p>
           </div>
@@ -620,7 +603,6 @@ onMounted(async () => {
         <!-- STYLE PROFILE -->
         <template v-else-if="activeTab === 'profile'">
           <div class="detail-heading">
-            <span>MODULE 01 / CONFIGURATION</span>
             <h2>STYLE PROFILE.</h2>
             <p>나만의 스타일 정보</p>
           </div>
@@ -631,7 +613,6 @@ onMounted(async () => {
         <!-- ORDERS -->
         <template v-else-if="activeTab === 'orders'">
           <div class="detail-heading">
-            <span>MODULE 03 / TRANSACTIONS</span>
             <h2>ORDERS.</h2>
             <p>주문 내역</p>
           </div>
@@ -642,8 +623,7 @@ onMounted(async () => {
         <!-- SAVED OUTFITS -->
         <template v-else-if="activeTab === 'outfits'">
           <div class="detail-heading">
-            <span>MODULE 04 / COLLECTED LOOKS</span>
-            <h2>ARCHIVE.</h2>
+            <h2>MY LOOKS.</h2>
             <p>저장한 코디</p>
           </div>
 
@@ -654,7 +634,6 @@ onMounted(async () => {
 
       <!-- SYSTEM FOOTER -->
       <div class="system-footer">
-        <span>CoDI / INDIVIDUAL PARAMETERS</span>
 
         <div class="footer-actions">
             <button
@@ -1253,5 +1232,25 @@ onMounted(async () => {
   .detail-navigation .back-button {
     font-size: 10px;
   }
+}
+/* ACCOUNT - CENTER ALIGNMENT */
+
+.detail-heading:has(+ .account-form) {
+  text-align: center;
+}
+
+.account-form {
+  width: 100%;
+  max-width: 620px;
+  margin: 0 auto;
+}
+
+.account-form .primary-button {
+  align-self: center;
+}
+
+.account-form .error-message,
+.account-form .success-message {
+  text-align: center;
 }
 </style>
