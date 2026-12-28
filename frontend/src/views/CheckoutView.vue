@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useCheckoutStore } from '@/stores/checkout'
 import { isAxiosError } from 'axios'
 import { http } from '@/api/http'
+import { useAuthStore } from '@/stores/auth'
 
 interface OrderLine {
   productId: number
@@ -63,6 +64,7 @@ interface UserInfo {
 const route = useRoute()
 const router = useRouter()
 const checkout = useCheckoutStore()
+const auth = useAuthStore()
 
 const loading = ref(true)
 const busy = ref(false)
@@ -246,6 +248,23 @@ async function initialize() {
   orderItems.value = []
 
   try {
+    if (route.name === 'order-complete') {
+      const id = Number(route.params.id)
+
+      if (!Number.isSafeInteger(id) || id <= 0) {
+        throw new Error('잘못된 주문번호입니다.')
+      }
+
+      const { data } = await http.get<OrderResult>(
+        `/orders/${id}`
+      )
+
+      orderResult.value = data
+      return
+    }
+
+    checkout.clearDraft()
+
     if (mode.value === 'cart') {
       await loadCartItems()
     } else if (mode.value === 'direct') {
@@ -309,7 +328,12 @@ async function placeOrder() {
     return
   }
 
+    if (!auth.user) return
+
   checkout.setDraft({
+    ownerId: auth.user.id,
+    cartItemIds: [...cartItemIds.value],
+    directItems: directItems.value.map(item => ({ ...item })),
     receiverName: name,
     phone: contact,
     address: destination,

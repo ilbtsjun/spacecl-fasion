@@ -1,13 +1,88 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, onBeforeRouteLeave } from 'vue-router'
 import { useCheckoutStore } from '@/stores/checkout'
+import { http } from '@/api/http'
+import { isAxiosError } from 'axios'
+import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
 const checkout = useCheckoutStore()
 
-const draft = computed(() => checkout.draft)
+const auth = useAuthStore()
+
+const draft = computed(() =>
+  checkout.draft?.ownerId === auth.user?.id
+    ? checkout.draft
+    : null
+)
+
+const busy = ref(false)
+const uncertain = ref(false)
+const errorMessage = ref('')
+const completedId = ref<number | null>(null)
+
+onBeforeRouteLeave(() => !busy.value)
+
+async function pay() {
+  const data = draft.value
+
+  if (
+    !data ||
+    busy.value ||
+    uncertain.value ||
+    completedId.value !== null
+  ) return
+
+  if (!window.confirm(
+    '시연용 주문을 등록하시겠습니까? 실제 결제는 발생하지 않습니다.'
+  )) return
+
+  busy.value = true
+  errorMessage.value = ''
+
+  try {
+    const result = await http.post<{ id: number }>('/orders', {
+      receiverName: data.receiverName,
+      phone: data.phone,
+      address: data.address,
+      memo: data.memo || null,
+      ...(data.cartItemIds.length
+        ? { cartItemIds: data.cartItemIds }
+        : { items: data.directItems }),
+    })
+
+    completedId.value = result.data.id
+    checkout.clearDraft()
+
+  } catch (error) {
+    const status = isAxiosError(error)
+      ? error.response?.status
+      : undefined
+
+    uncertain.value = !status || status >= 500
+
+    const message = isAxiosError(error)
+      ? error.response?.data?.message
+      : undefined
+
+    errorMessage.value = uncertain.value
+      ? '주문 내역을 확인한 후 다시 진행해 주세요.'
+      : typeof message === 'string'
+        ? message
+        : '주문 등록에 실패했습니다.'
+
+  } finally {
+    busy.value = false
+  }
+
+  if (completedId.value !== null) {
+    await router.replace(
+      `/order-complete/${completedId.value}`
+    )
+  }
+}
 
 const methods = [
   {
@@ -367,11 +442,21 @@ onMounted(() => {
         </div>
 
         <button
-          class="payment-button"
-          disabled
-        >
-          PAY NOW
+            class="payment-button"
+            type="button"
+            :disabled="busy || uncertain || completedId !== null"
+            @click="pay"
+            >
+            {{ busy ? 'PROCESSING...' : 'DEMO PAY NOW' }}
         </button>
+
+        <p v-if="errorMessage" role="alert">
+            {{ errorMessage }}
+        </p>
+
+        <RouterLink v-if="uncertain" to="/mypage">
+            주문 내역 확인 ↗
+        </RouterLink>
 
         <div class="payment-notice">
 
@@ -379,7 +464,7 @@ onMounted(() => {
 
           <p>
             현재 실제 결제는 지원하지 않습니다.
-            결제 화면까지 제공되는 시연용 서비스입니다.
+            시연용 주문이 등록되며 실제 금액은 청구되지 않습니다.
           </p>
 
         </div>
@@ -832,12 +917,24 @@ button {
 .payment-button {
   width: 100%;
   min-height: 54px;
-  border: 1px solid #626871;
-  background: #626871;
-  color: var(--panel);
+  border: 1px solid #A9ADB4;
+  background: #DFE3E8;
+  color: #15171A;
   font-size: 12px;
   letter-spacing: 1px;
+  cursor: pointer;
+  transition: background 0.3s, color 0.3s;
+}
+
+.payment-button:hover:not(:disabled) {
+  background: #B2B8C1;
+}
+
+.payment-button:disabled {
+  background: #626871;
+  color: #DFE3E8;
   cursor: not-allowed;
+  opacity: 0.6;
 }
 
 .payment-notice {

@@ -252,7 +252,7 @@ async function cancelOrder(id: number) {
   ) return
 
   const confirmed = window.confirm(
-    '정말 이 주문을 취소하시겠습니까?'
+    '주문을 취소하시겠습니까?'
   )
 
   if (!confirmed) return
