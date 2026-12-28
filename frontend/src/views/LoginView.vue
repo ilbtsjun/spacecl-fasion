@@ -1,10 +1,11 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { isAxiosError } from 'axios'
 import { useAuthStore } from '@/stores/auth'
 
+const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 
@@ -28,7 +29,14 @@ async function handleLogin() {
 
   try {
     await auth.login(email.value.trim(), password.value)
-    await router.push('/')
+
+    const redirect = route.query.redirect
+
+    await router.replace(
+      typeof redirect === 'string' && redirect.startsWith('/')
+        ? redirect
+        : '/'
+    )
   } catch (error) {
     if (isAxiosError(error)) {
       errorMessage.value =

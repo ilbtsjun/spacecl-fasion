@@ -376,12 +376,17 @@ onMounted(fetchOptions)
             {{ slotNames[item.slot] || item.slot }}
           </p>
 
-          <ProductCard
-            :name="item.product.name"
-            :brand="item.product.brand"
-            :price="item.product.finalPrice"
-            :image-url="item.product.thumbnailUrl ?? undefined"
-          />
+          <RouterLink
+            :to="{ name: 'product-detail', params: { id: item.product.id } }"
+            target="_blank"
+          >
+            <ProductCard
+              :name="item.product.name"
+              :brand="item.product.brand"
+              :price="item.product.finalPrice"
+              :image-url="item.product.thumbnailUrl ?? undefined"
+            />
+          </RouterLink>
           <button
             class="replace-button"
             :disabled="replacing || loading"
@@ -428,12 +433,17 @@ onMounted(fetchOptions)
             v-for="product in candidates"
             :key="product.id"
             >
-            <ProductCard
-                :name="product.name"
-                :brand="product.brand"
-                :price="product.finalPrice"
-                :image-url="product.thumbnailUrl ?? undefined"
-            />
+            <RouterLink
+                :to="{ name: 'product-detail', params: { id: product.id } }"
+                target="_blank"
+            >
+                <ProductCard
+                    :name="product.name"
+                    :brand="product.brand"
+                    :price="product.finalPrice"
+                    :image-url="product.thumbnailUrl ?? undefined"
+                />
+            </RouterLink>
 
             <button
                 class="replace-button"
