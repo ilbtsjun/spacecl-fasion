@@ -1076,4 +1076,15 @@ button {
     grid-column: 2;
   }
 }
+/* LIQUID SILVER — WIDTH ALIGNMENT */
+
+@media (min-width: 1025px) {
+  .payment-page {
+    box-sizing: border-box;
+    width: calc(100% - 48px) !important;
+    max-width: 960px !important;
+    margin: 48px auto 64px !important;
+    padding: 26px !important;
+  }
+}
 </style>

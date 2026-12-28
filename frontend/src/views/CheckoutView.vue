@@ -1427,4 +1427,24 @@ fieldset {
     letter-spacing: -2px;
   }
 }
+@media (min-width: 1025px) {
+  .checkout-page {
+    box-sizing: border-box;
+    width: calc(100% - 48px);
+    max-width: 960px;
+    margin: 48px auto 64px;
+    padding: 26px;
+  }
+}
+/* LIQUID SILVER — WIDTH ALIGNMENT */
+
+@media (min-width: 1025px) {
+  .checkout-page {
+    box-sizing: border-box;
+    width: calc(100% - 48px) !important;
+    max-width: 960px !important;
+    margin: 48px auto 64px !important;
+    padding: 26px !important;
+  }
+}
 </style>

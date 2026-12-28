@@ -76,7 +76,7 @@ function handleSearch() {
 
       <!-- 로고 -->
       <RouterLink to="/" class="logo">
-        CoDI
+      <img src="/favicon.svg" class="header-logo" alt="CoDI" />
       </RouterLink>
 
       <!-- 검색창 -->
@@ -87,7 +87,7 @@ function handleSearch() {
         <input
           v-model="search"
           type="search"
-          placeholder="상품을 검색해 주세요"
+          placeholder="상품 검색"
           aria-label="상품 검색"
         />
 
@@ -429,5 +429,83 @@ function handleSearch() {
     min-height: 48px;
     font-size: 13px;
   }
+}
+.header-logo {
+  display: block;
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+}
+
+@media (max-width: 600px) {
+  .header-logo {
+    width: 42px;
+    height: 42px;
+  }
+}
+.search-box {
+  border-radius: 12px;
+  background: #F4F5F7;
+}
+/* MINIMAL INDEX SEARCH */
+
+.search-box {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid #181B20;
+  border-radius: 0;
+  overflow: visible;
+}
+
+.search-box::before {
+  content: 'SEARCH /';
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  color: #181B20;
+}
+
+.search-box input {
+  background: transparent;
+}
+
+.search-box input::placeholder {
+  color: #858990;
+}
+
+.search-box:focus-within {
+  border-bottom-color: #181B20;
+  box-shadow: 0 1px 0 #181B20;
+}
+
+.search-box button {
+  background: transparent;
+  color: #181B20;
+  transition: color .2s;
+}
+
+.search-box button:hover {
+  color: #858990;
+}
+
+.search-box .search-icon {
+  width: 18px;
+  height: 18px;
+  border: none;
+  border-radius: 0;
+}
+
+.search-box .search-icon::before {
+  content: '↗';
+  position: absolute;
+  inset: 0;
+  font-size: 24px;
+  line-height: 18px;
+  font-weight: 400;
+}
+
+.search-box .search-icon::after {
+  display: none;
 }
 </style>
