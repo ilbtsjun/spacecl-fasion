@@ -105,6 +105,18 @@ watch(
 
 // 필터 적용
 function applyFilters() {
+  const min = filters.minPrice
+  const max = filters.maxPrice
+
+  if (
+    min !== '' &&
+    max !== '' &&
+    Number(min) > Number(max)
+  ) {
+    alert('최소 가격은 최대 가격보다 클 수 없습니다.')
+    return
+  }
+
   router.push({
     path: '/products',
     query: {
@@ -123,6 +135,15 @@ function applyFilters() {
 
 // 필터 초기화
 function resetFilters() {
+  Object.assign(filters, {
+    brand: '',
+    minPrice: '',
+    maxPrice: '',
+    color: '',
+    size: '',
+    sort: 'new',
+  })
+
   router.push({
     path: '/products',
     query: {
@@ -143,8 +164,6 @@ function changePage(nextPage: number) {
       page: nextPage,
     },
   })
-
-  window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 </script>
 

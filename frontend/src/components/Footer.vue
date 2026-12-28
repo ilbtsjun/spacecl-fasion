@@ -101,4 +101,39 @@ defineOptions({
 .copyright {
   white-space: nowrap;
 }
+@media (max-width: 600px) {
+  .footer {
+    padding: 36px 0 24px;
+  }
+
+  .footer-inner {
+    padding: 0 20px;
+    box-sizing: border-box;
+  }
+
+  .footer-top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 24px;
+    padding-bottom: 24px;
+  }
+
+  .footer-logo {
+    font-size: 34px;
+  }
+
+  .footer-links {
+    flex-wrap: wrap;
+    gap: 12px 18px;
+    font-size: 12px;
+  }
+
+  .footer-bottom {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 20px;
+    padding-top: 24px;
+    font-size: 11px;
+  }
+}
 </style>
