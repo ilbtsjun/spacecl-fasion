@@ -1,7 +1,7 @@
 
 <script setup lang="ts">
 import AccountWithdrawal from '@/components/AccountWithdrawal.vue'
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { isAxiosError } from 'axios'
 import { http } from '@/api/http'
@@ -17,10 +17,10 @@ const auth = useAuthStore()
 
 type Tab = 'home' | 'account' | 'profile' | 'orders' | 'outfits'
 
-const activeTab = ref<Tab>(
-  route.query.tab === 'outfits'
-    ? 'outfits'
-    : 'home'
+const tabs: Tab[] = ['account', 'profile', 'orders', 'outfits']
+
+const activeTab = computed<Tab>(
+  () => tabs.find((tab) => tab === route.query.tab) ?? 'home'
 )
 
 interface UserMe {
@@ -237,7 +237,15 @@ async function saveUser() {
 }
 
 function openTab(tab: Tab) {
-  activeTab.value = tab
+  router.push({
+    path: '/mypage',
+    query: tab === 'home' ? {} : { tab },
+  })
+}
+
+watch(activeTab, (tab) => {
+  if (route.path !== '/mypage') return
+
   errorMessage.value = ''
   successMessage.value = ''
 
@@ -253,7 +261,7 @@ function openTab(tab: Tab) {
     top: 0,
     behavior: 'smooth',
   })
-}
+})
 
 async function disconnect() {
   try {

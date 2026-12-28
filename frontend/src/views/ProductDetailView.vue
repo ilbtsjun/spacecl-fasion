@@ -79,6 +79,7 @@ const selectedSize = ref('')
 const quantity = ref(1)
 
 const fitResult = ref<FitResult | null>(null)
+const bodyInfoMessage = ref('')
 
 const colorMap: Record<string, string> = {
   BLACK: '#181B20',
@@ -280,6 +281,7 @@ watch(
     selectedSize.value = ''
     quantity.value = 1
     fitResult.value = null
+    bodyInfoMessage.value = ''
 
     try {
       const productId = Number(id)
@@ -339,6 +341,7 @@ async function checkFit() {
 
   fitLoading.value = true
   fitResult.value = null
+  bodyInfoMessage.value = ''
 
   const productId = product.value.id
 
@@ -352,10 +355,19 @@ async function checkFit() {
     }
   } catch (error) {
     if (product.value?.id === productId) {
-      actionError.value = getError(
+      const message = getError(
         error,
         '사이즈 추천을 불러오지 못했습니다.'
       )
+
+      if (
+        isAxiosError(error) &&
+        error.response?.data?.code === 'NO_BODY_INFO'
+      ) {
+        bodyInfoMessage.value = message
+      } else {
+        actionError.value = message
+      }
     }
   } finally {
     fitLoading.value = false
@@ -725,6 +737,14 @@ async function buyNow() {
 
               <p>{{ fitResult.message }}</p>
 
+            </div>
+
+            <div v-if="bodyInfoMessage" class="fit-result" role="alert">
+              <p>{{ bodyInfoMessage }}</p>
+
+              <RouterLink to="/mypage?tab=profile" class="fit-link">
+                신체 정보 입력하기 ↗
+              </RouterLink>
             </div>
 
           </section>
@@ -1303,6 +1323,13 @@ h1 {
   display: block;
   margin-bottom: 8px;
   font-size: 12px;
+}
+
+.fit-link {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 12px;
+  text-decoration: underline;
 }
 
 .quantity-section {

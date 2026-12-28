@@ -753,7 +753,10 @@ onMounted(fetchOutfits)
                 <span>{{ item.slot }}</span>
             </div>
 
-            <div class="module-image">
+            <RouterLink
+                :to="`/products/${item.product.id}`"
+                class="module-image"
+            >
                 <img
                 v-if="item.product.thumbnailUrl"
                 :src="item.product.thumbnailUrl"
@@ -761,11 +764,15 @@ onMounted(fetchOutfits)
                 @error="item.product.thumbnailUrl = null"
                 />
                 <span v-else>NO IMAGE</span>
-            </div>
+            </RouterLink>
 
             <div class="module-product">
                 <small>{{ item.product.brand }}</small>
-                <h4>{{ item.product.name }}</h4>
+                <h4>
+                <RouterLink :to="`/products/${item.product.id}`">
+                    {{ item.product.name }}
+                </RouterLink>
+                </h4>
                 <p>
                 {{ formatPrice(
                     itemPrice(
@@ -1637,6 +1644,10 @@ onMounted(fetchOutfits)
   font-size: 16px;
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+.module-product a:hover {
+  text-decoration: underline;
 }
 
 .module-product p {

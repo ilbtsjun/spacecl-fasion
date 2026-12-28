@@ -136,7 +136,9 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach(async (to) => {
+const authPaths = ['/login', '/signup', '/password-reset']
+
+router.beforeEach(async (to, from) => {
   const auth = useAuthStore()
 
   if (!auth.initialized) {
@@ -147,7 +149,10 @@ router.beforeEach(async (to) => {
     to.meta.requiresAuth &&
     !auth.isLoggedIn
   ) {
-    return { path: '/login' }
+    return {
+      path: '/login',
+      query: { redirect: to.fullPath },
+    }
   }
 
   if (
@@ -157,15 +162,21 @@ router.beforeEach(async (to) => {
     return { path: '/' }
   }
 
-  if (
-  auth.isLoggedIn &&
-  (
-    to.path === '/login' ||
-    to.path === '/signup' ||
-    to.path === '/password-reset'
-  )
-  ) {
-    return { path: '/' }
+  if (authPaths.includes(to.path)) {
+    if (auth.isLoggedIn) {
+      return { path: '/' }
+    }
+
+    const redirect = authPaths.includes(from.path)
+      ? from.query.redirect
+      : from.fullPath
+
+    if (!to.query.redirect && redirect && redirect !== '/') {
+      return {
+        path: to.path,
+        query: { ...to.query, redirect },
+      }
+    }
   }
 
   return true
