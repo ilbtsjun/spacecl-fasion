@@ -484,4 +484,106 @@ onMounted(() => {
   opacity: 0.5;
   cursor: not-allowed;
 }
+@media (max-width: 600px) {
+  .chat-open {
+    right: 14px;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    padding: 12px 16px;
+    font-size: 12px;
+  }
+
+  .modal-overlay {
+    padding: 10px;
+    box-sizing: border-box;
+    overscroll-behavior: contain;
+  }
+
+  .chat-modal {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 100%;
+    height: min(680px, calc(100dvh - 20px));
+    padding: 16px;
+    overflow: hidden;
+  }
+
+  .modal-heading {
+    flex-shrink: 0;
+    gap: 8px;
+    padding-bottom: 12px;
+  }
+
+  .modal-heading h2 {
+    font-size: 15px;
+    white-space: nowrap;
+  }
+
+  .chat-actions {
+    gap: 6px;
+  }
+
+  .modal-heading .chat-new {
+    padding: 8px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .modal-heading button[aria-label="닫기"] {
+    min-width: 36px;
+    min-height: 44px;
+  }
+
+  .chat-list,
+  .chat-sessions {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+    overscroll-behavior: contain;
+  }
+
+  .message {
+    max-width: 88%;
+    font-size: 13px;
+    box-sizing: border-box;
+  }
+
+  .chat-products {
+    min-width: 0;
+    gap: 10px;
+  }
+
+  .product-link {
+    flex: 0 0 110px;
+  }
+
+  .chat-session {
+    gap: 8px;
+    font-size: 13px;
+  }
+
+  .chat-session small {
+    font-size: 10px;
+  }
+
+  .chat-form {
+    flex-shrink: 0;
+    padding-top: 12px;
+  }
+
+  .chat-form input {
+    font-size: 16px;
+    padding: 0 10px;
+  }
+
+  .chat-form button {
+    flex-shrink: 0;
+    padding: 0 16px;
+  }
+
+  .chat-error {
+    flex-shrink: 0;
+    overflow-wrap: anywhere;
+  }
+}
 </style>
