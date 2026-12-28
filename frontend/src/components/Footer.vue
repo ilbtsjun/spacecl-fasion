@@ -136,4 +136,8 @@ defineOptions({
     font-size: 11px;
   }
 }
+.footer {
+  background: #F4F5F7;
+  border-top-color: #DFE3E8;
+}
 </style>
