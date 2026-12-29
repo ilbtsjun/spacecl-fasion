@@ -1,0 +1,167 @@
+
+.silver-page {
+  --silver-base: #F4F5F7;
+  --silver-panel: #DFE3E8;
+  --silver-line: #A9ADB4;
+  --ink: #15171A;
+  --archive: #181B20;
+
+  width: 100%;
+  min-height: 75vh;
+  padding: 64px 24px 100px;
+  background: #FFFFFF;
+  color: var(--ink);
+  font-family: Arial, 'Noto Sans KR', sans-serif;
+}
+
+.system-container {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 26px;
+  background: var(--silver-base);
+}
+
+/* 상단 */
+.system-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 36px;
+  padding-bottom: 30px;
+  border-bottom: 1px solid var(--ink);
+}
+
+.system-logo {
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: -1px;
+}
+
+.system-label {
+  font-size: 12px;
+}
+
+/* 제목 */
+.detail-heading {
+  margin-bottom: 32px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--silver-line);
+}
+
+.detail-heading > span {
+  color: #555B64;
+  font-size: 12px;
+}
+
+.detail-heading h1 {
+  margin: 12px 0;
+  font-size: 36px;
+  font-weight: 400;
+  letter-spacing: -1px;
+}
+
+.detail-heading p {
+  color: #555B64;
+  font-size: 13px;
+}
+
+/* 입력칸 */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.field > span {
+  color: #555B64;
+  font-size: 12px;
+}
+
+.field input {
+  width: 100%;
+  height: 52px;
+  padding: 0 14px;
+  border: 1px solid var(--silver-line);
+  border-radius: 0;
+  background: transparent;
+  font-size: 14px;
+}
+
+.field input:focus {
+  outline: 1px solid var(--ink);
+}
+
+/* 버튼 */
+.primary-button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  max-width: 280px;
+  min-height: 52px;
+  padding: 16px;
+  border: none;
+  border-radius: 0;
+  background: var(--archive);
+  color: #FFFFFF;
+  font-size: 13px;
+}
+
+.secondary-button {
+  min-height: 48px;
+  padding: 0 20px;
+  border: 1px solid var(--silver-line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.secondary-button:hover:not(:disabled) {
+  background: var(--silver-panel);
+}
+
+.primary-button:disabled,
+.secondary-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 안내 문구 */
+.status-message {
+  color: #666B72;
+  font-size: 13px;
+}
+
+.error-message {
+  color: #B32626;
+  font-size: 13px;
+}
+
+@media (max-width: 600px) {
+  .silver-page {
+    padding: 24px 12px 60px;
+  }
+
+  .system-container {
+    padding: 14px;
+  }
+
+  .system-header {
+    margin-bottom: 24px;
+    padding-bottom: 22px;
+  }
+
+  .system-logo {
+    font-size: 21px;
+  }
+
+  .system-label {
+    font-size: 9px;
+  }
+
+  .detail-heading h1 {
+    font-size: 28px;
+  }
+}
