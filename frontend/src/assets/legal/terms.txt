@@ -62,5 +62,5 @@
 제13조 (준거법)
 이 약관은 대한민국 법령에 따라 해석하며, 분쟁이 생기면 민사소송법에 따른 법원을 관할 법원으로 합니다.
 
-문의: ilbtsjun@gmail.com
+문의: https://github.com/ilbtsjun/spacecl-fasion/issues
 시행일: 2026년 12월 23일
