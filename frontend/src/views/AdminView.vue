@@ -135,7 +135,7 @@ async function disconnect() {
           <div class="operator">
 
             <span class="operator-label">
-              AUTHORIZED OPERATOR
+              관리자 계정
             </span>
 
             <strong>
@@ -144,7 +144,7 @@ async function disconnect() {
 
             <div class="access-status">
               <span class="status-dot"></span>
-              ADMIN ACCESS
+              관리자 권한
             </div>
 
           </div>
@@ -175,8 +175,7 @@ async function disconnect() {
               </span>
 
               <span class="module-text">
-                <strong>{{ module.label }}</strong>
-                <small>{{ module.description }}</small>
+                <strong>{{ module.description }}</strong>
               </span>
 
               <span class="module-arrow">↗</span>
@@ -190,21 +189,21 @@ async function disconnect() {
               type="button"
               @click="router.push('/')"
             >
-              STORE FRONT ↗
+              쇼핑몰 이동 ↗
             </button>
 
             <button
               type="button"
               @click="router.push('/mypage')"
             >
-              MY PAGE ↗
+              마이페이지 ↗
             </button>
 
             <button
               type="button"
               @click="disconnect"
             >
-              [ DISCONNECT ]
+              로그아웃
             </button>
 
             <p v-if="logoutError" role="alert">
@@ -593,6 +592,314 @@ async function disconnect() {
 
   .admin-footer {
     flex-wrap: wrap;
+  }
+}
+/* ADMIN — Liquid Silver 2.0 */
+
+.admin-page {
+  background: #FFFFFF;
+  padding: 48px 24px 64px;
+  box-sizing: border-box;
+  font-size: 13px;
+}
+
+.admin-container {
+  width: 100%;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 26px;
+  box-sizing: border-box;
+  background: #F4F5F7;
+  border-radius: 24px;
+}
+
+.admin-header {
+  padding-bottom: 24px;
+  border-bottom: 1px solid #A9ADB4;
+}
+
+.brand {
+  font-size: 28px;
+  letter-spacing: -1.5px;
+}
+
+.system-info,
+.index-label,
+.module-number,
+.admin-footer {
+  display: none;
+}
+
+.admin-layout {
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 24px;
+  margin-top: 24px;
+}
+
+.sidebar {
+  padding: 16px 12px;
+  border-radius: 16px;
+  background: #181B20;
+}
+
+.operator {
+  gap: 10px;
+  padding: 12px 10px 20px;
+}
+
+.operator-label {
+  font-size: 11px;
+  letter-spacing: 0;
+}
+
+.operator strong {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.access-status {
+  font-size: 11px;
+}
+
+.module-nav {
+  margin-top: 16px;
+  gap: 6px;
+}
+
+.module-button {
+  min-height: 48px;
+  padding: 12px;
+  border-radius: 8px;
+  transition: background-color .2s ease;
+}
+
+.module-text strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.module-button:not(.active):hover {
+  background: #30343A;
+}
+
+.sidebar-footer {
+  gap: 16px;
+  margin-top: 20px;
+  padding: 20px 10px 8px;
+}
+
+.sidebar-footer button {
+  font-size: 12px;
+}
+
+.admin-content {
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .admin-layout {
+    grid-template-columns: 170px minmax(0, 1fr);
+    gap: 16px;
+  }
+}
+
+@media (max-width: 700px) {
+  .admin-page {
+    padding: 20px 12px;
+  }
+
+  .admin-container {
+    padding: 16px;
+    border-radius: 16px;
+  }
+
+  .admin-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    position: static;
+  }
+}
+/* ADMIN — Common Module Design */
+
+.admin-content {
+  font-size: 13px;
+  min-width: 0;
+}
+
+/* 페이지 제목 */
+.admin-content :deep(.section-header) {
+  margin-bottom: 24px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.admin-content :deep(h1) {
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -1.5px;
+}
+
+.admin-content :deep(h2) {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -.5px;
+}
+
+.admin-content :deep(.section-header p) {
+  font-size: 13px;
+  color: #626871;
+}
+
+/* 불필요한 시스템 문구 */
+.admin-content :deep(.section-header .eyebrow),
+.admin-content :deep(.panel-header .eyebrow),
+.admin-content :deep(.panel-heading > span),
+.admin-content :deep(.ai-panel .eyebrow),
+.admin-content :deep(.detail-header .eyebrow),
+.admin-content :deep(.editor-header .eyebrow),
+.admin-content :deep(.editor-title .eyebrow) {
+  display: none;
+}
+
+/* 통계 카드 */
+.admin-content :deep(.metric-grid) {
+  gap: 10px;
+}
+
+.admin-content :deep(.metric-card) {
+  padding: 20px 16px;
+  border-radius: 12px;
+  background: #DFE3E8;
+  border: 1px solid #C5CAD1;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.admin-content :deep(.metric-card strong) {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -1px;
+  overflow-wrap: anywhere;
+}
+
+.admin-content :deep(.metric-card.active) {
+  background: #181B20;
+  color: #F4F5F7;
+}
+
+/* 상세 정보 패널 */
+.admin-content :deep(.panel),
+.admin-content :deep(.chart-panel),
+.admin-content :deep(.stock-panel),
+.admin-content :deep(.ai-panel),
+.admin-content :deep(.conversation-panel),
+.admin-content :deep(.total-panel),
+.admin-content :deep(.visibility-panel),
+.admin-content :deep(.access-panel),
+.admin-content :deep(.delete-panel),
+.admin-content :deep(.empty-state),
+.admin-content :deep(.state-panel) {
+  border-radius: 14px;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+/* 목록 디자인 */
+.admin-content :deep(.product-row),
+.admin-content :deep(.order-row),
+.admin-content :deep(.user-row),
+.admin-content :deep(.session-row),
+.admin-content :deep(.faq-row) {
+  padding: 16px;
+  margin-bottom: 10px;
+  border: 1px solid #D2D6DC;
+  border-radius: 12px;
+  background: #FFFFFF;
+  box-sizing: border-box;
+  transition: border-color .2s ease;
+}
+
+.admin-content :deep(.product-row:hover),
+.admin-content :deep(.order-row:hover),
+.admin-content :deep(.user-row:hover),
+.admin-content :deep(.session-row:hover),
+.admin-content :deep(.faq-row:hover) {
+  border-color: #858B94;
+}
+
+/* 검색 및 필터 */
+.admin-content :deep(.filter-panel),
+.admin-content :deep(.search-panel) {
+  gap: 8px;
+}
+
+.admin-content :deep(button),
+.admin-content :deep(input),
+.admin-content :deep(select),
+.admin-content :deep(textarea) {
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.admin-content :deep(input),
+.admin-content :deep(select),
+.admin-content :deep(textarea) {
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* 목록 상단 */
+.admin-content :deep(.index-header) {
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+  letter-spacing: 0;
+  font-size: 12px;
+}
+
+/* 이미지 및 상태 표시 */
+.admin-content :deep(.thumbnail),
+.admin-content :deep(.user-avatar),
+.admin-content :deep(.session-symbol),
+.admin-content :deep(.image-card),
+.admin-content :deep(.message-card) {
+  border-radius: 10px;
+}
+
+.admin-content :deep(.status-label),
+.admin-content :deep(.role-label),
+.admin-content :deep(.keyword-tag) {
+  border-radius: 5px;
+  font-size: 11px;
+}
+
+/* 상세 페이지 */
+.admin-content :deep(.data-grid > div),
+.admin-content :deep(.detail-metrics > div),
+.admin-content :deep(.track-item),
+.admin-content :deep(.category-button),
+.admin-content :deep(.status-options button) {
+  border-radius: 10px;
+}
+
+.admin-content :deep(.table-wrapper) {
+  overflow-x: auto;
+}
+
+@media (max-width: 600px) {
+  .admin-content :deep(h1) {
+    font-size: 26px;
+  }
+
+  .admin-content :deep(.metric-card) {
+    padding: 14px;
+  }
+
+  .admin-content :deep(.metric-card strong) {
+    font-size: 22px;
   }
 }
 </style>
