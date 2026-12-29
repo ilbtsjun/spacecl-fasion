@@ -10,8 +10,7 @@
    이유를 LLM 문장으로 바꾼다(source="AI", bestBy="AI"). 미설정, 지연, 오류, 검사 실패면 점수 1위가
    베스트이고 모든 이유는 규칙 문장이다(source="RULE", bestBy="RULE").
 
-DB를 읽지 않는 순수 함수라서 서비스(태성)는 후보와 조건을 dict로 넘기기만 하면 된다.
-입력/출력 형식은 app/ai/OUTFIT_SPEC.md 참고.
+DB를 읽지 않는 순수 함수라서 서비스는 후보와 조건을 dict로 넘기기만 하면 된다.
 """
 
 import asyncio
