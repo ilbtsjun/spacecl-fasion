@@ -266,7 +266,7 @@ function formatDate(value: string) {
 watch(
   () => auth.user?.id,
   (current, previous) => {
-    if (current !== previous) {
+    if (previous && current !== previous) {
       newChat()
       isOpen.value = false
     }
